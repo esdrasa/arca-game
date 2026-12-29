@@ -74,50 +74,47 @@ func _draw() -> void:
 func _build_ui() -> void:
 	var accent: Color = _defeat.get("color", Color(0.95, 0.28, 0.25))
 
-	_panel = Panel.new()
-	_panel.position = Vector2(120, 74)
-	_panel.size = Vector2(1040, 566)
+	_panel = SkeuoUI.make_panel(Vector2(114, 68), Vector2(1052, 582), "riveted")
 	_panel.visible = false
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.05, 0.04, 0.05, 0.92)
-	sb.border_color = accent
-	sb.set_border_width_all(3)
-	_panel.add_theme_stylebox_override("panel", sb)
 	add_child(_panel)
+	_panel.add_child(SkeuoUI.make_hazard_strip(Vector2(16, 6), Vector2(1020, 7), 0.85))
+
+	var crt := SkeuoUI.make_panel(Vector2(24, 22), Vector2(1004, 464), "crt_amber")
+	_panel.add_child(crt)
 
 	var tag := Label.new()
-	tag.position = Vector2(24, 18)
-	tag.size = Vector2(992, 28)
+	tag.position = Vector2(20, 14)
+	tag.size = Vector2(964, 26)
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tag.add_theme_font_size_override("font_size", 16)
-	tag.add_theme_color_override("font_color", Color(0.95, 0.55, 0.45))
+	tag.add_theme_font_size_override("font_size", 15)
+	tag.add_theme_color_override("font_color", Color(0.98, 0.56, 0.44))
 	tag.text = "✕  DERROTA — TRANSMISSÃO ENCERRADA NO CICLO %d/%d  ✕" % [GameState.current_cycle, GameState.TOTAL_CYCLES]
-	_panel.add_child(tag)
+	crt.add_child(tag)
 
 	var title := Label.new()
-	title.position = Vector2(24, 52)
-	title.size = Vector2(992, 48)
+	title.position = Vector2(20, 44)
+	title.size = Vector2(964, 46)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 34)
+	title.add_theme_font_size_override("font_size", 32)
 	title.add_theme_color_override("font_color", accent)
 	title.text = String(_defeat["title"])
-	_panel.add_child(title)
+	crt.add_child(title)
 
 	var sub := Label.new()
-	sub.position = Vector2(24, 102)
-	sub.size = Vector2(992, 28)
+	sub.position = Vector2(20, 92)
+	sub.size = Vector2(964, 28)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.add_theme_font_size_override("font_size", 17)
-	sub.add_theme_color_override("font_color", Color(0.84, 0.80, 0.80))
+	sub.add_theme_color_override("font_color", Color(0.86, 0.82, 0.80))
 	sub.text = String(_defeat["subtitle"])
-	_panel.add_child(sub)
+	crt.add_child(sub)
 
 	var details := RichTextLabel.new()
-	details.position = Vector2(40, 146)
-	details.size = Vector2(960, 324)
+	details.position = Vector2(32, 130)
+	details.size = Vector2(940, 316)
 	details.bbcode_enabled = true
-	details.add_theme_font_size_override("normal_font_size", 17)
-	details.add_theme_color_override("default_color", Color(0.90, 0.88, 0.86))
+	details.add_theme_font_size_override("normal_font_size", 16)
+	details.add_theme_color_override("default_color", Color(0.92, 0.90, 0.86))
 
 	var roster: Array[String] = []
 	for r: ResidentData in GameState.approved_residents:
@@ -131,19 +128,9 @@ func _build_ui() -> void:
 		] +
 		"[color=#f4d35e]REGISTRO DOS MORADORES DA ARCA #04:[/color]\n%s" % "\n".join(roster)
 	)
-	_panel.add_child(details)
+	crt.add_child(details)
 
-	var btn_retry := Button.new()
-	btn_retry.text = "TENTAR NOVAMENTE (REINICIAR TRILHO DOS PORTÕES)"
-	btn_retry.position = Vector2(260, 488)
-	btn_retry.size = Vector2(520, 56)
-	btn_retry.add_theme_font_size_override("font_size", 18)
-	var bsb := StyleBoxFlat.new()
-	bsb.bg_color = Color(0.50, 0.16, 0.16)
-	bsb.border_color = Color(0.88, 0.34, 0.30)
-	bsb.set_border_width_all(2)
-	btn_retry.add_theme_stylebox_override("normal", bsb)
-	btn_retry.add_theme_stylebox_override("hover", bsb)
+	var btn_retry := SkeuoUI.make_button("TENTAR NOVAMENTE (REINICIAR ESTAÇÕES)", Vector2(266, 502), Vector2(520, 58), "red", Color(1.0, 0.84, 0.78), 18)
 	btn_retry.pressed.connect(func() -> void:
 		AudioManager.play_click()
 		get_tree().change_scene_to_file("res://scenes/phase1_gate/gate_scene.tscn")

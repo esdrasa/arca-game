@@ -1,358 +1,267 @@
 class_name GateCharacterRig
 extends Node2D
 
-## Rig 2D articulado em proporção humana (recorte 100% limpo sem fundo/halo)
-## para o vagão da Fase 1:
-## - Caminhada real com pernas e braços articulados + balanço de passos
-## - Estende o passaporte ao chegar na porta; pressiona as mãos no vidro se barrado
-## - Sinais visuais inspecionáveis estilo "Quarantine Zone" no rosto, olhos, pescoço e gola!
+## Personagem PS1/PS2 foto-texturizado de corpo inteiro com recorte limpo em PNG,
+## animação de caminhada/respiração/tosse/tremor por shader e sintomas visuais
+## inspecionáveis estilo "Quarantine Zone" no rosto, olhos, pescoço e peito!
 
 enum RigMode { WALKING, WAITING, BOARDING, REJECTED_GLASS }
 
+const CHAR_SHADER_PATH: String = "res://shaders/ps2_character_anim.gdshader"
+const CHAR_DIR: String = "res://assets/textures/chars/"
+
+const FEMALE_NAMES: Array[String] = [
+	"Helena", "Clara", "Beatriz", "Klara", "Nina", "Camila", "Marta", "Lívia",
+	"Paula", "Amanda", "Heloísa", "Isabel", "Luana", "Renata", "Patrícia",
+	"Vanessa", "Tatiane", "Aline", "Eliane", "Natália", "Bianca", "Sofia"
+]
+
 var resident: ResidentData
 var mode: RigMode = RigMode.WAITING
-var silhouette_mix: float = 0.0 # 1.0 = silhueta escura ao fundo na neblina, 0.0 = iluminado na porta
+var silhouette_mix: float = 0.0
 var light_flicker: float = 1.0
 var is_talking: bool = false
 
 var _time: float = 0.0
+var _walk_phase: float = 0.0
+var _walk_blend: float = 0.0
 var _cough_phase: float = 0.0
+var _is_pair_sprite: bool = false
+
+var _sprite: Sprite2D
+var _shader_mat: ShaderMaterial
+static var _tex_cache: Dictionary = {}
+
+
+func _ready() -> void:
+	_sprite = Sprite2D.new()
+	_sprite.centered = true
+	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	if ResourceLoader.exists(CHAR_SHADER_PATH):
+		var sh := load(CHAR_SHADER_PATH) as Shader
+		if sh != null:
+			_shader_mat = ShaderMaterial.new()
+			_shader_mat.shader = sh
+			_sprite.material = _shader_mat
+	add_child(_sprite)
+	if resident != null:
+		_apply_resident_visuals()
 
 
 func set_resident(r: ResidentData) -> void:
 	resident = r
 	_cough_phase = 0.0
+	_walk_phase = 0.0
+	if _sprite != null:
+		_apply_resident_visuals()
 	queue_redraw()
 
 
-func _process(delta: float) -> void:
-	_time += delta
-	if resident != null and (resident.visual_signs.has("mouth_bleed") or resident.has_trait("contaminated")):
-		_cough_phase = fmod(_time, 4.6)
-	else:
-		_cough_phase = 0.0
-	queue_redraw()
+func _load_char_tex(file_name: String) -> Texture2D:
+	if _tex_cache.has(file_name):
+		return _tex_cache[file_name] as Texture2D
+	var full: String = CHAR_DIR + file_name
+	if ResourceLoader.exists(full):
+		var t := load(full) as Texture2D
+		_tex_cache[file_name] = t
+		return t
+	return null
 
 
-func _shade(col: Color) -> Color:
-	var lit := Color(col.r * light_flicker, col.g * light_flicker, col.b * light_flicker, col.a)
-	return lit.lerp(Color(0.03, 0.035, 0.04, col.a), clampf(silhouette_mix, 0.0, 1.0))
+func _is_female_resident(r: ResidentData) -> bool:
+	for fn: String in FEMALE_NAMES:
+		if r.display_name.contains(fn):
+			return true
+	return false
+
+
+func _pick_sprite_file(r: ResidentData) -> String:
+	if r.is_pair:
+		return "char_father_child.png"
+	var fem: bool = _is_female_resident(r)
+	if fem:
+		if r.profession_tag == "medic":
+			return "char_medic_f.png"
+		if r.profession_tag in ["nuclear_scientist", "biologist"]:
+			return "char_scientist_f.png"
+		return "char_civilian_f.png"
+
+	match r.profession_tag:
+		"politician", "charismatic_leader":
+			return "char_politician_m.png"
+		"engineer", "nuclear_scientist":
+			return "char_engineer_m.png"
+		"computer_scientist":
+			return "char_tech_m.png"
+		"medic", "biologist":
+			return "char_politician_m.png" if absi(r.id.hash()) % 2 == 0 else "char_tech_m.png"
+		_:
+			var h: int = absi(r.id.hash()) % 3
+			if h == 0:
+				return "char_security_m.png"
+			elif h == 1:
+				return "char_tech_m.png"
+			return "char_engineer_m.png"
+
+
+func _apply_resident_visuals() -> void:
+	if resident == null:
+		_sprite.texture = null
+		return
+	var file_name: String = _pick_sprite_file(resident)
+	_is_pair_sprite = (file_name == "char_father_child.png")
+	var tex := _load_char_tex(file_name)
+	_sprite.texture = tex
+	if tex != null:
+		var ts: Vector2 = tex.get_size()
+		# Altura alvo ~352 px na escala 1.0 (pés em y = 0!)
+		var target_h: float = 352.0
+		var sc: float = target_h / maxf(ts.y, 1.0)
+		_sprite.scale = Vector2(sc, sc)
+		_sprite.position = Vector2(0.0, -target_h * 0.49)
+
+	if _shader_mat != null:
+		_shader_mat.set_shader_parameter("is_pair_sprite", 1.0 if _is_pair_sprite else 0.0)
+		_shader_mat.set_shader_parameter("sick_green", 1.0 if _has_sign("green_tint") else 0.0)
+		# Variação sutil de tom de roupa para cidadãos procedurais sem perder o realismo PS2
+		var is_proc: bool = resident.id.begins_with("civ_")
+		var tint_col: Color = resident.suit_color.lightened(0.35)
+		_shader_mat.set_shader_parameter("coat_tint", Vector3(tint_col.r, tint_col.g, tint_col.b))
+		_shader_mat.set_shader_parameter("coat_tint_mix", 0.34 if is_proc else 0.08)
 
 
 func _has_sign(sign_name: String) -> bool:
 	return resident != null and resident.visual_signs.has(sign_name)
 
 
+func _process(delta: float) -> void:
+	_time += delta
+	var walking: bool = (mode == RigMode.WALKING or mode == RigMode.BOARDING)
+	_walk_blend = lerpf(_walk_blend, 1.0 if walking else 0.0, clampf(delta * 9.0, 0.0, 1.0))
+	if _walk_blend > 0.01:
+		_walk_phase += delta * 10.2
+
+	var cough_amt: float = 0.0
+	if resident != null and (resident.visual_signs.has("mouth_bleed") or resident.has_trait("contaminated")):
+		_cough_phase = fmod(_time, 4.4)
+		if mode == RigMode.WAITING and _cough_phase > 3.6 and _cough_phase < 4.25:
+			cough_amt = sin(((_cough_phase - 3.6) / 0.65) * PI)
+	else:
+		_cough_phase = 0.0
+
+	if _sprite != null and _sprite.texture != null:
+		var target_h: float = 352.0
+		var step_bob: float = absf(sin(_walk_phase)) * -6.5 * _walk_blend
+		var talk_bob: float = sin(_time * 13.0) * 1.4 if is_talking else 0.0
+		var slam_x: float = sin(_time * 26.0) * 3.5 if mode == RigMode.REJECTED_GLASS else 0.0
+		var slam_y: float = cos(_time * 22.0) * 2.0 if mode == RigMode.REJECTED_GLASS else 0.0
+		_sprite.position = Vector2(slam_x, -target_h * 0.49 + step_bob + talk_bob + slam_y)
+		_sprite.rotation = sin(_walk_phase) * 0.022 * _walk_blend
+
+	if _shader_mat != null:
+		_shader_mat.set_shader_parameter("walk_amount", _walk_blend)
+		_shader_mat.set_shader_parameter("walk_phase", _walk_phase)
+		_shader_mat.set_shader_parameter("breath_phase", _time * 2.3)
+		_shader_mat.set_shader_parameter("tremor_amount", 1.0 if _has_sign("tremor") else 0.0)
+		_shader_mat.set_shader_parameter("cough_amount", cough_amt)
+		_shader_mat.set_shader_parameter("silhouette_mix", silhouette_mix)
+		_shader_mat.set_shader_parameter("light_flicker", light_flicker)
+
+	queue_redraw()
+
+
 func _draw() -> void:
 	if resident == null:
 		return
 
-	# Origem (0, 0) = pés do personagem no chão; altura total ~285 px na escala 1.0
-	var walking: bool = (mode == RigMode.WALKING or mode == RigMode.BOARDING)
-	var rejected: bool = (mode == RigMode.REJECTED_GLASS)
-	var coughing: bool = (mode == RigMode.WAITING and _cough_phase > 3.7 and _cough_phase < 4.35)
-	var tremor_x: float = sin(_time * 42.0) * 2.2 if _has_sign("tremor") else 0.0
-	var tremor_y: float = cos(_time * 36.0) * 1.4 if _has_sign("tremor") else 0.0
+	# Sombra de contato realista no piso molhado da estação
+	var sh_w: float = 95.0 if _is_pair_sprite else 52.0
+	draw_ellipse_shadow(Vector2(0.0, 2.0), sh_w, 12.0, Color(0.0, 0.0, 0.0, 0.52))
 
-	var stride: float = sin(_time * 10.5) if walking else 0.0
-	var step_bob: float = absf(sin(_time * 10.5)) * -9.0 if walking else sin(_time * 2.3) * 2.2
-	var cough_hunch: float = sin((_cough_phase - 3.7) * 9.5) * 7.0 if coughing else 0.0
+	# Sobreposição de sintomas inspecionáveis ("Quarantine Zone") apenas quando próximo da luz!
+	if silhouette_mix > 0.55:
+		return
 
-	var hip_y: float = -126.0 + step_bob + cough_hunch * 0.4
-	var torso_top_y: float = -212.0 + step_bob + cough_hunch
-	var head_cy: float = -246.0 + step_bob + cough_hunch * 1.15
-	var cx: float = tremor_x
+	var vis_alpha: float = clampf(1.0 - silhouette_mix * 1.6, 0.0, 1.0)
+	var step_bob: float = absf(sin(_walk_phase)) * -6.5 * _walk_blend
+	var trem_x: float = sin(_time * 44.0) * 1.5 if _has_sign("tremor") else 0.0
 
-	# Paleta sombria coerente com o ambiente
-	var suit: Color = _shade(resident.suit_color.darkened(0.18))
-	var suit_dark: Color = _shade(resident.suit_color.darkened(0.42))
-	var pants: Color = _shade(resident.suit_color.darkened(0.52))
-	var accent: Color = _shade(resident.accent_color.darkened(0.08))
-	var hair: Color = _shade(resident.hair_color)
-	var skin_raw: Color = resident.skin_color
-	if _has_sign("green_tint"):
-		skin_raw = skin_raw.lerp(Color(0.56, 0.72, 0.50), 0.48)
-	elif _has_sign("tired_eyes") or resident.has_trait("terminal_illness"):
-		skin_raw = skin_raw.lerp(Color(0.76, 0.76, 0.74), 0.28)
-	var skin: Color = _shade(skin_raw)
-	var skin_shadow: Color = _shade(skin_raw.darkened(0.24))
+	# Coordenadas faciais/pescoço/peito calibradas para a altura de 352 px do sprite!
+	var fx: float = (-46.0 if _is_pair_sprite else 0.0) + trem_x
+	var eye_y: float = (-296.0 if _is_pair_sprite else -300.0) + step_bob
+	var nose_y: float = eye_y + 10.0
+	var mouth_y: float = eye_y + 20.0
+	var neck_y: float = eye_y + 34.0
+	var chest_y: float = eye_y + 82.0
 
-	# Sombra no chão molhado
-	draw_circle(Vector2(cx, 2.0), 46.0, Color(0.0, 0.0, 0.0, 0.42))
-
-	# === PERNAS ARTICULADAS (passada real durante caminhada/embarque!) ===
-	var l_foot_y: float = 0.0 - maxf(0.0, stride) * 16.0
-	var r_foot_y: float = 0.0 - maxf(0.0, -stride) * 16.0
-	var l_knee_x: float = cx - 18.0 + stride * 10.0
-	var r_knee_x: float = cx + 18.0 - stride * 10.0
-	var l_knee_y: float = lerpf(hip_y, l_foot_y, 0.52) - maxf(0.0, stride) * 5.0
-	var r_knee_y: float = lerpf(hip_y, r_foot_y, 0.52) - maxf(0.0, -stride) * 5.0
-
-	# Perna traseira primeiro para profundidade
-	_draw_limb(Vector2(cx - 17.0, hip_y), Vector2(l_knee_x, l_knee_y), 22.0, pants.darkened(0.1))
-	_draw_limb(Vector2(l_knee_x, l_knee_y), Vector2(cx - 19.0 + stride * 14.0, l_foot_y - 6.0), 18.0, pants)
-	draw_rect(Rect2(cx - 32.0 + stride * 14.0, l_foot_y - 12.0, 26.0, 12.0), _shade(Color(0.12, 0.11, 0.10)))
-
-	_draw_limb(Vector2(cx + 17.0, hip_y), Vector2(r_knee_x, r_knee_y), 22.0, pants)
-	_draw_limb(Vector2(r_knee_x, r_knee_y), Vector2(cx + 19.0 - stride * 14.0, r_foot_y - 6.0), 18.0, pants.lightened(0.05))
-	draw_rect(Rect2(cx + 6.0 - stride * 14.0, r_foot_y - 12.0, 26.0, 12.0), _shade(Color(0.14, 0.12, 0.11)))
-
-	# Violão atrás das costas (para artistas)
-	if resident.has_guitar:
-		_draw_limb(Vector2(cx - 26.0, torso_top_y + 42.0), Vector2(cx + 42.0, torso_top_y - 46.0), 12.0, _shade(Color(0.45, 0.25, 0.12)))
-		draw_circle(Vector2(cx - 28.0, torso_top_y + 54.0), 26.0, _shade(Color(0.52, 0.30, 0.14)))
-
-	# === TRONCO / CASACO COM LAPELAS E SOMBREAMENTO ===
-	var torso_poly := PackedVector2Array([
-		Vector2(cx - 46.0, torso_top_y + 6.0),
-		Vector2(cx + 46.0, torso_top_y + 6.0),
-		Vector2(cx + 40.0, hip_y + 18.0),
-		Vector2(cx - 40.0, hip_y + 18.0)
-	])
-	draw_colored_polygon(torso_poly, suit)
-	# Sombras laterais do casaco (volume PS1/PS2!)
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(cx - 46.0, torso_top_y + 6.0),
-		Vector2(cx - 24.0, torso_top_y + 6.0),
-		Vector2(cx - 22.0, hip_y + 18.0),
-		Vector2(cx - 40.0, hip_y + 18.0)
-	]), suit_dark)
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(cx + 24.0, torso_top_y + 6.0),
-		Vector2(cx + 46.0, torso_top_y + 6.0),
-		Vector2(cx + 40.0, hip_y + 18.0),
-		Vector2(cx + 22.0, hip_y + 18.0)
-	]), suit_dark)
-
-	# Camisa interna em V + gola + detalhes de profissão
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(cx - 14.0, torso_top_y + 4.0),
-		Vector2(cx + 14.0, torso_top_y + 4.0),
-		Vector2(cx, torso_top_y + 42.0)
-	]), _shade(Color(0.70, 0.69, 0.64)))
-	draw_line(Vector2(cx - 14.0, torso_top_y + 4.0), Vector2(cx, torso_top_y + 42.0), suit_dark, 3.0)
-	draw_line(Vector2(cx + 14.0, torso_top_y + 4.0), Vector2(cx, torso_top_y + 42.0), suit_dark, 3.0)
-	# Gravata / crachá / estetoscópio / detalhe
-	draw_rect(Rect2(cx - 4.0, torso_top_y + 18.0, 8.0, 26.0), accent)
-	if resident.profession_tag == "medic":
-		draw_arc(Vector2(cx, torso_top_y + 22.0), 20.0, 0.15, PI - 0.15, 16, _shade(Color(0.18, 0.18, 0.20)), 3.5)
-		draw_circle(Vector2(cx + 16.0, torso_top_y + 36.0), 5.0, _shade(Color(0.72, 0.76, 0.80)))
-	elif resident.profession_tag == "nuclear_scientist":
-		draw_rect(Rect2(cx + 14.0, torso_top_y + 24.0, 14.0, 18.0), _shade(Color(0.88, 0.72, 0.18)))
-		draw_rect(Rect2(cx + 17.0, torso_top_y + 28.0, 8.0, 6.0), _shade(Color(0.12, 0.12, 0.12)))
-
-	# PISTA DE ESPIÃO: Dispositivo metálico oculto espiando do bolso interno do casaco!
-	if _has_sign("concealed_device") and silhouette_mix < 0.55:
-		draw_rect(Rect2(cx - 32.0, torso_top_y + 34.0, 13.0, 22.0), _shade(Color(0.14, 0.16, 0.18)))
-		draw_line(Vector2(cx - 26.0, torso_top_y + 34.0), Vector2(cx - 26.0, torso_top_y + 20.0), _shade(Color(0.42, 0.44, 0.46)), 2.0)
-		var led_a: float = 0.35 + 0.65 * (0.5 + 0.5 * sin(_time * 8.0))
-		draw_circle(Vector2(cx - 26.0, torso_top_y + 40.0), 2.5, Color(0.98, 0.24, 0.20, led_a))
-
-	# === BRAÇOS ARTICULADOS ===
-	var l_shoulder := Vector2(cx - 42.0, torso_top_y + 18.0)
-	var r_shoulder := Vector2(cx + 42.0, torso_top_y + 18.0)
-
-	if rejected:
-		# Ambas as mãos batendo/pressionando o vidro da porta fechada!
-		var l_hand := Vector2(cx - 50.0, head_cy + 14.0 + sin(_time * 18.0) * 3.0)
-		var r_hand := Vector2(cx + 50.0, head_cy + 14.0 + cos(_time * 18.0) * 3.0)
-		_draw_limb(l_shoulder, Vector2(cx - 58.0, torso_top_y + 46.0), 17.0, suit_dark)
-		_draw_limb(Vector2(cx - 58.0, torso_top_y + 46.0), l_hand, 14.0, suit)
-		draw_circle(l_hand, 10.0, skin)
-		_draw_limb(r_shoulder, Vector2(cx + 58.0, torso_top_y + 46.0), 17.0, suit_dark)
-		_draw_limb(Vector2(cx + 58.0, torso_top_y + 46.0), r_hand, 14.0, suit)
-		draw_circle(r_hand, 10.0, skin)
-	elif walking:
-		# Balanço natural dos braços durante caminhada
-		var l_elbow := l_shoulder + Vector2(-8.0, 38.0 - stride * 12.0)
-		var l_hand := l_elbow + Vector2(-4.0, 34.0 - stride * 16.0)
-		var r_elbow := r_shoulder + Vector2(8.0, 38.0 + stride * 12.0)
-		var r_hand := r_elbow + Vector2(4.0, 34.0 + stride * 16.0)
-		_draw_limb(l_shoulder, l_elbow, 17.0, suit_dark)
-		_draw_limb(l_elbow, l_hand, 14.0, suit)
-		draw_circle(l_hand, 8.0, skin)
-		_draw_limb(r_shoulder, r_elbow, 17.0, suit_dark)
-		_draw_limb(r_elbow, r_hand, 14.0, suit)
-		draw_circle(r_hand, 8.0, skin)
-	else:
-		# PARADO NA PORTA: braço esquerdo relaxado (ou cobrindo boca ao tossir),
-		# braço direito ESTENDIDO OFERECENDO O PASSAPORTE (igual Last Route!)
-		var l_elbow := l_shoulder + Vector2(-10.0, 40.0)
-		var l_hand := l_elbow + Vector2(2.0, 36.0)
-		if coughing:
-			l_elbow = l_shoulder + Vector2(-14.0, 12.0)
-			l_hand = Vector2(cx - 4.0, head_cy + 20.0)
-		_draw_limb(l_shoulder, l_elbow, 17.0, suit_dark)
-		_draw_limb(l_elbow, l_hand, 14.0, suit)
-		draw_circle(l_hand, 8.0, skin)
-
-		# Braço direito oferecendo o documento/passe para o jogador!
-		var pass_jitter := Vector2(tremor_x * 1.4, tremor_y * 1.4 + sin(_time * 2.6) * 2.0)
-		var r_elbow := r_shoulder + Vector2(14.0, 34.0)
-		var r_hand := Vector2(cx + 26.0, torso_top_y + 52.0) + pass_jitter
-		_draw_limb(r_shoulder, r_elbow, 17.0, suit_dark)
-		_draw_limb(r_elbow, r_hand, 14.0, suit)
-		# Cartão / Passaporte na mão estendida
-		draw_rect(Rect2(r_hand.x - 16.0, r_hand.y - 12.0, 26.0, 18.0), _shade(Color(0.84, 0.80, 0.68)))
-		draw_rect(Rect2(r_hand.x - 13.0, r_hand.y - 8.0, 10.0, 4.0), _shade(Color(0.32, 0.56, 0.44)))
-		draw_circle(r_hand + Vector2(6.0, 2.0), 8.5, skin)
-
-	# === PESCOÇO (com sinais visuais de radiação ou fio oculto!) ===
-	draw_rect(Rect2(cx - 12.0, head_cy + 24.0, 24.0, 22.0), skin_shadow)
-	if _has_sign("neck_rash") and silhouette_mix < 0.6:
-		# Manchas/queimaduras avermelhadas e esverdeadas de radiação no pescoço!
-		draw_circle(Vector2(cx - 4.0, head_cy + 34.0), 5.0, _shade(Color(0.68, 0.22, 0.20, 0.85)))
-		draw_circle(Vector2(cx + 5.0, head_cy + 39.0), 4.0, _shade(Color(0.45, 0.62, 0.26, 0.85)))
-		draw_circle(Vector2(cx + 2.0, head_cy + 32.0), 3.0, _shade(Color(0.76, 0.26, 0.22, 0.85)))
-	if _has_sign("hidden_wire") and silhouette_mix < 0.6:
-		# Fio espiralado preto de transmissor saindo atrás da orelha para dentro da gola!
-		draw_line(Vector2(cx + 24.0, head_cy + 4.0), Vector2(cx + 18.0, head_cy + 28.0), _shade(Color(0.08, 0.08, 0.09)), 2.5)
-		draw_line(Vector2(cx + 18.0, head_cy + 28.0), Vector2(cx + 10.0, torso_top_y + 12.0), _shade(Color(0.08, 0.08, 0.09)), 2.5)
-		draw_circle(Vector2(cx + 24.0, head_cy + 4.0), 3.0, _shade(Color(0.22, 0.24, 0.26)))
-
-	# === CABEÇA E ROSTO DETALHADO (inspecionável no Zoom!) ===
-	# Orelhas
-	draw_circle(Vector2(cx - 26.0, head_cy + 2.0), 6.0, skin_shadow)
-	draw_circle(Vector2(cx + 26.0, head_cy + 2.0), 6.0, skin_shadow)
-	# Crânio e maxilar
-	draw_circle(Vector2(cx, head_cy - 4.0), 27.0, skin)
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(cx - 25.0, head_cy - 2.0),
-		Vector2(cx + 25.0, head_cy - 2.0),
-		Vector2(cx + 18.0, head_cy + 24.0),
-		Vector2(cx, head_cy + 30.0),
-		Vector2(cx - 18.0, head_cy + 24.0)
-	]), skin)
-	# Sombreamento lateral do rosto
-	draw_arc(Vector2(cx, head_cy), 25.0, 0.2, PI - 0.2, 16, skin_shadow, 3.0)
-
-	# Cabelo
-	draw_circle(Vector2(cx, head_cy - 14.0), 27.0, hair)
-	draw_rect(Rect2(cx - 28.0, head_cy - 24.0, 56.0, 18.0), hair)
-	draw_rect(Rect2(cx - 28.0, head_cy - 10.0, 6.0, 22.0), hair)
-	draw_rect(Rect2(cx + 22.0, head_cy - 10.0, 6.0, 22.0), hair)
-	# Recorta testa limpa abaixo da franja
-	draw_rect(Rect2(cx - 22.0, head_cy - 16.0, 44.0, 24.0), skin)
-
-	if resident.has_hat:
-		draw_rect(Rect2(cx - 32.0, head_cy - 28.0, 64.0, 9.0), suit_dark)
-		draw_rect(Rect2(cx - 26.0, head_cy - 44.0, 52.0, 18.0), suit)
-		draw_rect(Rect2(cx - 8.0, head_cy - 38.0, 16.0, 6.0), accent)
-
-	# === SINAIS FACIAIS DE PELE (Quarantine Zone) ===
-	if silhouette_mix < 0.6:
-		if _has_sign("freckles"):
-			# Sardas benignas
-			for fp in [Vector2(-12, 6), Vector2(-8, 9), Vector2(-15, 10), Vector2(10, 6), Vector2(14, 9), Vector2(8, 10)]:
-				draw_circle(Vector2(cx + fp.x, head_cy + fp.y), 1.4, _shade(Color(0.52, 0.32, 0.22, 0.75)))
-		if _has_sign("minor_bruise"):
-			# Hematoma benigno na bochecha
-			draw_circle(Vector2(cx - 14.0, head_cy + 10.0), 5.5, _shade(Color(0.46, 0.32, 0.48, 0.55)))
-		if _has_sign("neck_rash"):
-			draw_circle(Vector2(cx + 15.0, head_cy + 12.0), 4.0, _shade(Color(0.68, 0.24, 0.20, 0.75)))
-		if _has_sign("cold_sweat"):
-			var drop_y: float = head_cy - 8.0 + fmod(_time * 16.0, 24.0)
-			draw_circle(Vector2(cx + 19.0, drop_y), 2.2, _shade(Color(0.72, 0.88, 0.96, 0.85)))
-
-	# === OLHOS (esclera vermelha, cansada, olhos desviando de espião ou normais!) ===
-	var blinking: bool = fmod(_time, 4.4) > 4.26 and not rejected
-	var sclera_col: Color = _shade(Color(0.90, 0.90, 0.88))
+	# 1) Olhos injetados de sangue (sintoma grave Quarantine Zone!)
 	if _has_sign("red_eyes"):
-		sclera_col = _shade(Color(0.92, 0.22, 0.20)) # Sintoma grave Quarantine Zone!
-	elif _has_sign("tired_eyes"):
-		sclera_col = _shade(Color(0.88, 0.84, 0.66)) # Cansaço benigno
+		draw_circle(Vector2(fx - 9.0, eye_y), 4.2, Color(0.95, 0.14, 0.12, 0.72 * vis_alpha))
+		draw_circle(Vector2(fx + 9.0, eye_y), 4.2, Color(0.95, 0.14, 0.12, 0.72 * vis_alpha))
+		draw_circle(Vector2(fx - 9.0, eye_y), 1.6, Color(0.10, 0.04, 0.04, 0.90 * vis_alpha))
+		draw_circle(Vector2(fx + 9.0, eye_y), 1.6, Color(0.10, 0.04, 0.04, 0.90 * vis_alpha))
 
-	# Olheiras se cansado ou contaminado
-	if _has_sign("tired_eyes") or _has_sign("green_tint") or _has_sign("red_eyes"):
-		draw_rect(Rect2(cx - 17.0, head_cy + 2.0, 12.0, 3.5), _shade(Color(0.32, 0.24, 0.28, 0.65)))
-		draw_rect(Rect2(cx + 5.0, head_cy + 2.0, 12.0, 3.5), _shade(Color(0.32, 0.24, 0.28, 0.65)))
-
-	# Movimento de pupila (espiões desviam os olhos nervosamente para os lados!)
-	var gaze_x: float = 0.0
+	# 2) Olhar esquivo de espião (reflexo nervoso nas pupilas olhando para os lados)
 	if _has_sign("shifty_eyes"):
-		var phase: float = fmod(_time, 3.2)
-		if phase < 0.7:
-			gaze_x = -3.0
-		elif phase > 1.6 and phase < 2.3:
-			gaze_x = 3.0
+		var phase: float = fmod(_time, 2.8)
+		var gx: float = -3.2 if phase < 0.7 else (3.2 if (phase > 1.4 and phase < 2.1) else 0.0)
+		draw_circle(Vector2(fx - 9.0 + gx, eye_y), 2.1, Color(0.92, 0.94, 0.96, 0.65 * vis_alpha))
+		draw_circle(Vector2(fx + 9.0 + gx, eye_y), 2.1, Color(0.92, 0.94, 0.96, 0.65 * vis_alpha))
+		draw_circle(Vector2(fx - 9.0 + gx * 1.15, eye_y), 1.3, Color(0.05, 0.05, 0.07, 0.95 * vis_alpha))
+		draw_circle(Vector2(fx + 9.0 + gx * 1.15, eye_y), 1.3, Color(0.05, 0.05, 0.07, 0.95 * vis_alpha))
 
-	if blinking:
-		draw_line(Vector2(cx - 16.0, head_cy - 1.0), Vector2(cx - 5.0, head_cy - 1.0), _shade(Color(0.14, 0.10, 0.10)), 2.5)
-		draw_line(Vector2(cx + 5.0, head_cy - 1.0), Vector2(cx + 16.0, head_cy - 1.0), _shade(Color(0.14, 0.10, 0.10)), 2.5)
-	else:
-		# Esclera
-		draw_rect(Rect2(cx - 16.0, head_cy - 4.0, 11.0, 6.0), sclera_col)
-		draw_rect(Rect2(cx + 5.0, head_cy - 4.0, 11.0, 6.0), sclera_col)
-		# Pupilas
-		draw_circle(Vector2(cx - 10.5 + gaze_x, head_cy - 1.0), 2.6, _shade(Color(0.08, 0.08, 0.10)))
-		draw_circle(Vector2(cx + 10.5 + gaze_x, head_cy - 1.0), 2.6, _shade(Color(0.08, 0.08, 0.10)))
+	# 3) Queimadura / erupção radioativa no pescoço e maxilar
+	if _has_sign("neck_rash"):
+		draw_circle(Vector2(fx - 5.0, neck_y), 5.2, Color(0.68, 0.18, 0.16, 0.72 * vis_alpha))
+		draw_circle(Vector2(fx + 6.0, neck_y + 5.0), 4.4, Color(0.46, 0.62, 0.22, 0.70 * vis_alpha))
+		draw_circle(Vector2(fx + 10.0, mouth_y - 2.0), 3.6, Color(0.74, 0.22, 0.18, 0.65 * vis_alpha))
 
-	# Sobrancelhas (franzidas com raiva se barrado atrás do vidro!)
-	var brow_tilt: float = 4.0 if rejected else 0.0
-	draw_line(Vector2(cx - 17.0, head_cy - 9.0 - brow_tilt * 0.4), Vector2(cx - 4.0, head_cy - 9.0 + brow_tilt), hair, 2.8)
-	draw_line(Vector2(cx + 4.0, head_cy - 9.0 + brow_tilt), Vector2(cx + 17.0, head_cy - 9.0 - brow_tilt * 0.4), hair, 2.8)
+	# 4) Sangramento no canto da boca (sintoma grave!)
+	if _has_sign("mouth_bleed"):
+		draw_line(Vector2(fx + 6.0, mouth_y), Vector2(fx + 8.0, mouth_y + 13.0), Color(0.74, 0.06, 0.08, 0.92 * vis_alpha), 2.6)
+		draw_circle(Vector2(fx + 8.0, mouth_y + 13.0), 2.0, Color(0.74, 0.06, 0.08, 0.92 * vis_alpha))
 
-	# Óculos
-	if resident.has_glasses:
-		draw_rect(Rect2(cx - 18.0, head_cy - 6.0, 15.0, 10.0), Color(0.75, 0.90, 0.95, 0.18))
-		draw_rect(Rect2(cx + 3.0, head_cy - 6.0, 15.0, 10.0), Color(0.75, 0.90, 0.95, 0.18))
-		draw_rect(Rect2(cx - 18.0, head_cy - 6.0, 15.0, 10.0), _shade(Color(0.14, 0.16, 0.18)), false, 2.0)
-		draw_rect(Rect2(cx + 3.0, head_cy - 6.0, 15.0, 10.0), _shade(Color(0.14, 0.16, 0.18)), false, 2.0)
-		draw_line(Vector2(cx - 3.0, head_cy - 2.0), Vector2(cx + 3.0, head_cy - 2.0), _shade(Color(0.14, 0.16, 0.18)), 2.0)
+	# 5) Fio espiralado de ponto eletrônico oculto atrás da orelha (Espião!)
+	if _has_sign("hidden_wire"):
+		var w_col := Color(0.05, 0.05, 0.06, 0.92 * vis_alpha)
+		draw_circle(Vector2(fx + 21.0, eye_y + 4.0), 3.0, Color(0.18, 0.20, 0.22, vis_alpha))
+		draw_line(Vector2(fx + 21.0, eye_y + 4.0), Vector2(fx + 16.0, neck_y), w_col, 2.4)
+		draw_line(Vector2(fx + 16.0, neck_y), Vector2(fx + 11.0, neck_y + 18.0), w_col, 2.4)
 
-	# Nariz (+ pequeno sangramento nasal benigno!)
-	draw_line(Vector2(cx, head_cy - 1.0), Vector2(cx - 2.0, head_cy + 9.0), skin_shadow, 2.0)
-	draw_line(Vector2(cx - 2.0, head_cy + 9.0), Vector2(cx + 3.0, head_cy + 9.0), skin_shadow, 2.0)
-	if _has_sign("minor_nosebleed") and silhouette_mix < 0.6:
-		draw_line(Vector2(cx + 2.0, head_cy + 9.0), Vector2(cx + 2.5, head_cy + 15.0), _shade(Color(0.78, 0.14, 0.14)), 2.0)
+	# 6) Suor frio escorrendo na têmpora (Espião / nervoso!)
+	if _has_sign("cold_sweat"):
+		var drop_y: float = eye_y - 12.0 + fmod(_time * 18.0, 26.0)
+		draw_circle(Vector2(fx + 15.0, drop_y), 2.2, Color(0.76, 0.92, 0.98, 0.85 * vis_alpha))
+		draw_circle(Vector2(fx - 14.0, eye_y - 8.0 + fmod(_time * 14.0 + 10.0, 22.0)), 1.8, Color(0.76, 0.92, 0.98, 0.72 * vis_alpha))
 
-	# Boca (gritando atrás do vidro, falando ou com sangramento na boca!)
-	if rejected:
-		draw_rect(Rect2(cx - 9.0, head_cy + 14.0, 18.0, 11.0), _shade(Color(0.14, 0.04, 0.05)))
-		draw_rect(Rect2(cx - 7.0, head_cy + 14.0, 14.0, 3.0), _shade(Color(0.84, 0.82, 0.78)))
-	elif is_talking and sin(_time * 16.0) > 0.0:
-		draw_rect(Rect2(cx - 6.0, head_cy + 16.0, 12.0, 6.0), _shade(Color(0.20, 0.08, 0.08)))
-	else:
-		draw_line(Vector2(cx - 8.0, head_cy + 18.0), Vector2(cx + 8.0, head_cy + 18.0), _shade(Color(0.38, 0.20, 0.18)), 2.5)
+	# 7) Transmissor metálico oculto com LED vermelho piscando no bolso interno (Espião!)
+	if _has_sign("concealed_device"):
+		draw_rect(Rect2(fx - 26.0, chest_y, 13.0, 20.0), Color(0.10, 0.12, 0.14, 0.92 * vis_alpha))
+		draw_line(Vector2(fx - 20.0, chest_y), Vector2(fx - 20.0, chest_y - 14.0), Color(0.38, 0.40, 0.44, vis_alpha), 1.8)
+		var led_a: float = (0.30 + 0.70 * (0.5 + 0.5 * sin(_time * 9.0))) * vis_alpha
+		draw_circle(Vector2(fx - 20.0, chest_y + 6.0), 2.6, Color(1.0, 0.18, 0.14, led_a))
+		draw_circle(Vector2(fx - 20.0, chest_y + 6.0), 6.0, Color(1.0, 0.18, 0.14, led_a * 0.35))
 
-	if _has_sign("mouth_bleed") and silhouette_mix < 0.6:
-		# Sangramento escorrendo do canto da boca (sintoma suspeito grave!)
-		draw_line(Vector2(cx + 6.0, head_cy + 18.0), Vector2(cx + 7.5, head_cy + 28.0), _shade(Color(0.76, 0.10, 0.12)), 2.5)
-		draw_circle(Vector2(cx + 7.5, head_cy + 28.0), 2.0, _shade(Color(0.76, 0.10, 0.12)))
+	# 8) Falsos positivos benignos (sardas, leve hematoma, sangramento nasal leve)
+	if _has_sign("minor_nosebleed"):
+		draw_line(Vector2(fx + 2.0, nose_y), Vector2(fx + 2.5, nose_y + 7.5), Color(0.76, 0.12, 0.12, 0.82 * vis_alpha), 1.8)
+	if _has_sign("minor_bruise"):
+		draw_circle(Vector2(fx - 12.0, nose_y + 3.0), 5.0, Color(0.42, 0.28, 0.46, 0.42 * vis_alpha))
+	if _has_sign("freckles"):
+		for fp in [Vector2(-10, 4), Vector2(-7, 6), Vector2(-12, 7), Vector2(8, 4), Vector2(11, 6), Vector2(7, 7)]:
+			draw_circle(Vector2(fx + fp.x, eye_y + fp.y + 4.0), 1.1, Color(0.48, 0.28, 0.18, 0.65 * vis_alpha))
 
-	# === CRIANÇA DOENTE AO LADO DO PAI (Sofia ou Pedro) ===
-	if resident.is_pair:
-		_draw_sick_child(cx + 62.0, step_bob * 0.7, stride)
-
-
-func _draw_sick_child(child_x: float, bob: float, stride: float) -> void:
-	var is_boy: bool = resident.display_name.contains("Pedro")
-	var coat: Color = _shade(Color(0.28, 0.38, 0.48) if is_boy else Color(0.48, 0.32, 0.38))
-	var c_skin: Color = _shade(Color(0.88, 0.84, 0.80))
-	var c_hair: Color = _shade(Color(0.20, 0.14, 0.10))
-
-	# Perninhas
-	draw_rect(Rect2(child_x - 10.0 + stride * 4.0, -48.0, 8.0, 48.0), _shade(Color(0.18, 0.18, 0.20)))
-	draw_rect(Rect2(child_x + 2.0 - stride * 4.0, -48.0, 8.0, 48.0), _shade(Color(0.18, 0.18, 0.20)))
-	# Cobertor / casaco envolvendo a criança
-	draw_colored_polygon(PackedVector2Array([
-		Vector2(child_x - 24.0, -118.0 + bob),
-		Vector2(child_x + 24.0, -118.0 + bob),
-		Vector2(child_x + 20.0, -42.0 + bob),
-		Vector2(child_x - 20.0, -42.0 + bob)
-	]), coat)
-	# Pulseira hospitalar branca no pulso!
-	draw_rect(Rect2(child_x - 22.0, -86.0 + bob, 9.0, 5.0), _shade(Color(0.92, 0.94, 0.96)))
-	# Cabeça pálida
-	var cy: float = -138.0 + bob
-	draw_circle(Vector2(child_x, cy), 19.0, c_skin)
-	draw_rect(Rect2(child_x - 19.0, cy - 18.0, 38.0, 12.0), c_hair)
-	draw_circle(Vector2(child_x - 6.0, cy - 1.0), 2.3, _shade(Color(0.10, 0.10, 0.12)))
-	draw_circle(Vector2(child_x + 6.0, cy - 1.0), 2.3, _shade(Color(0.10, 0.10, 0.12)))
-	draw_line(Vector2(child_x - 4.0, cy + 9.0), Vector2(child_x + 4.0, cy + 9.0), _shade(Color(0.42, 0.26, 0.26)), 2.0)
+	# Passaporte/Documento físico estendido quando o sobrevivente está parado aguardando!
+	if mode == RigMode.WAITING and not _is_pair_sprite:
+		var pass_pos := Vector2(fx + 38.0, chest_y + 36.0 + sin(_time * 2.6) * 2.0)
+		draw_rect(Rect2(pass_pos.x - 12.0, pass_pos.y - 9.0, 24.0, 17.0), Color(0.76, 0.72, 0.60, vis_alpha))
+		draw_rect(Rect2(pass_pos.x - 12.0, pass_pos.y - 9.0, 24.0, 17.0), Color(0.18, 0.16, 0.14, vis_alpha), false, 1.5)
+		draw_rect(Rect2(pass_pos.x - 9.0, pass_pos.y - 5.0, 9.0, 4.0), Color(0.24, 0.56, 0.36, vis_alpha))
 
 
-func _draw_limb(a: Vector2, b: Vector2, thickness: float, col: Color) -> void:
-	draw_line(a, b, col, thickness)
-	draw_circle(a, thickness * 0.48, col)
-	draw_circle(b, thickness * 0.48, col)
+func draw_ellipse_shadow(center: Vector2, rx: float, ry: float, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in range(20):
+		var a: float = float(i) * TAU / 20.0
+		pts.append(center + Vector2(cos(a) * rx, sin(a) * ry))
+	draw_colored_polygon(pts, col)

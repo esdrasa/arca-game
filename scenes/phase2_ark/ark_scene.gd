@@ -107,24 +107,23 @@ func _build_hud() -> void:
 	_hud_layer = CanvasLayer.new()
 	add_child(_hud_layer)
 
-	var top_bar := ColorRect.new()
-	top_bar.color = Color(0.05, 0.06, 0.06, 0.94)
-	top_bar.position = Vector2(0, 0)
-	top_bar.size = Vector2(1280, 50)
+	var top_bar := SkeuoUI.make_panel(Vector2(0, 0), Vector2(1280, 52), "riveted", Color(0.92, 0.90, 0.88))
 	_hud_layer.add_child(top_bar)
+	_hud_layer.add_child(SkeuoUI.make_hazard_strip(Vector2(0, 49), Vector2(1280, 4), 0.75))
+
+	var top_crt := SkeuoUI.make_panel(Vector2(12, 6), Vector2(1256, 38), "crt_green")
+	_hud_layer.add_child(top_crt)
 
 	_top_stats = Label.new()
-	_top_stats.position = Vector2(20, 12)
-	_top_stats.size = Vector2(1240, 28)
-	_top_stats.add_theme_font_size_override("font_size", 17)
-	_top_stats.add_theme_color_override("font_color", Color(0.86, 0.94, 0.80))
-	_hud_layer.add_child(_top_stats)
+	_top_stats.position = Vector2(16, 7)
+	_top_stats.size = Vector2(1224, 24)
+	_top_stats.add_theme_font_size_override("font_size", 16)
+	_top_stats.add_theme_color_override("font_color", Color(0.56, 0.98, 0.64))
+	top_crt.add_child(_top_stats)
 
-	var bot_bar := ColorRect.new()
-	bot_bar.color = Color(0.05, 0.06, 0.06, 0.94)
-	bot_bar.position = Vector2(0, 650)
-	bot_bar.size = Vector2(1280, 70)
+	var bot_bar := SkeuoUI.make_panel(Vector2(0, 648), Vector2(1280, 72), "riveted", Color(0.92, 0.90, 0.88))
 	_hud_layer.add_child(bot_bar)
+	_hud_layer.add_child(SkeuoUI.make_hazard_strip(Vector2(0, 648), Vector2(1280, 4), 0.72))
 
 	var room_btns: Array = [
 		["0:GERAL", "", 14, 78],
@@ -136,7 +135,7 @@ func _build_hud() -> void:
 		["6:EST", "hydroponics", 460, 68]
 	]
 	for item in room_btns:
-		var btn := _make_button(String(item[0]), Vector2(float(item[2]), 664), Vector2(float(item[3]), 42), Color(0.16, 0.19, 0.20), 13)
+		var btn := SkeuoUI.make_button(String(item[0]), Vector2(float(item[2]), 662), Vector2(float(item[3]), 44), "steel", Color(0.88, 0.94, 0.86), 12)
 		var target_room: String = String(item[1])
 		btn.pressed.connect(func() -> void:
 			if _awaiting_decision:
@@ -148,53 +147,53 @@ func _build_hud() -> void:
 		)
 		_hud_layer.add_child(btn)
 
-	_status_banner = Label.new()
-	_status_banner.position = Vector2(538, 672)
-	_status_banner.size = Vector2(488, 26)
-	_status_banner.add_theme_font_size_override("font_size", 15)
-	_status_banner.add_theme_color_override("font_color", Color(0.95, 0.84, 0.45))
-	_status_banner.text = "Clique em uma sala para dar zoom"
-	_hud_layer.add_child(_status_banner)
+	var banner_crt := SkeuoUI.make_panel(Vector2(536, 662), Vector2(490, 44), "crt_amber")
+	_hud_layer.add_child(banner_crt)
 
-	_btn_next_cycle = _make_button("PRÓXIMO CICLO ->", Vector2(1036, 662), Vector2(226, 46), Color(0.18, 0.44, 0.28), 16)
+	_status_banner = Label.new()
+	_status_banner.position = Vector2(12, 10)
+	_status_banner.size = Vector2(466, 24)
+	_status_banner.add_theme_font_size_override("font_size", 14)
+	_status_banner.add_theme_color_override("font_color", Color(0.98, 0.86, 0.44))
+	_status_banner.text = "Clique em uma sala para dar zoom"
+	banner_crt.add_child(_status_banner)
+
+	_btn_next_cycle = SkeuoUI.make_button("PRÓXIMO CICLO ->", Vector2(1036, 660), Vector2(226, 48), "green", Color(0.78, 1.0, 0.82), 15)
 	_btn_next_cycle.pressed.connect(_on_next_cycle_pressed)
 	_btn_next_cycle.disabled = true
 	_hud_layer.add_child(_btn_next_cycle)
 
-	# Painel de evento / briefing
-	_event_panel = Panel.new()
-	_event_panel.position = Vector2(676, 74)
-	_event_panel.size = Vector2(576, 554)
+	# Painel de evento / briefing com chassi rebitado + tela CRT aparafusada!
+	_event_panel = SkeuoUI.make_panel(Vector2(666, 66), Vector2(588, 566), "riveted")
 	_event_panel.visible = false
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.075, 0.08, 0.96)
-	sb.border_color = Color(0.88, 0.62, 0.20)
-	sb.set_border_width_all(3)
-	_event_panel.add_theme_stylebox_override("panel", sb)
 	_hud_layer.add_child(_event_panel)
+	_event_panel.add_child(SkeuoUI.make_hazard_strip(Vector2(14, 6), Vector2(560, 6), 0.80))
+
+	var ev_crt := SkeuoUI.make_panel(Vector2(20, 18), Vector2(548, 204), "crt_amber")
+	_event_panel.add_child(ev_crt)
 
 	_event_title = Label.new()
-	_event_title.position = Vector2(22, 18)
-	_event_title.size = Vector2(532, 34)
-	_event_title.add_theme_font_size_override("font_size", 22)
-	_event_title.add_theme_color_override("font_color", Color(0.98, 0.78, 0.30))
-	_event_panel.add_child(_event_title)
+	_event_title.position = Vector2(16, 12)
+	_event_title.size = Vector2(516, 32)
+	_event_title.add_theme_font_size_override("font_size", 20)
+	_event_title.add_theme_color_override("font_color", Color(0.98, 0.80, 0.32))
+	ev_crt.add_child(_event_title)
 
 	_event_desc = RichTextLabel.new()
-	_event_desc.position = Vector2(22, 60)
-	_event_desc.size = Vector2(532, 154)
+	_event_desc.position = Vector2(16, 48)
+	_event_desc.size = Vector2(516, 142)
 	_event_desc.bbcode_enabled = true
-	_event_desc.add_theme_font_size_override("normal_font_size", 17)
-	_event_desc.add_theme_color_override("default_color", Color(0.92, 0.93, 0.90))
-	_event_panel.add_child(_event_desc)
+	_event_desc.add_theme_font_size_override("normal_font_size", 16)
+	_event_desc.add_theme_color_override("default_color", Color(0.92, 0.94, 0.88))
+	ev_crt.add_child(_event_desc)
 
 	_event_options_box = VBoxContainer.new()
-	_event_options_box.position = Vector2(22, 224)
-	_event_options_box.size = Vector2(532, 310)
-	_event_options_box.add_theme_constant_override("separation", 14)
+	_event_options_box.position = Vector2(22, 232)
+	_event_options_box.size = Vector2(544, 316)
+	_event_options_box.add_theme_constant_override("separation", 12)
 	_event_panel.add_child(_event_options_box)
 
-	# Painel de Mini-Games interativos (Among Us / Keep Talking and Nobody Explodes)
+	# Painel de Mini-Games interativos Skeuomórficos
 	_minigame_panel = ArkMinigamePanel.new()
 	_minigame_panel.minigame_finished.connect(_on_minigame_finished)
 	_hud_layer.add_child(_minigame_panel)
@@ -452,23 +451,12 @@ func _go_to_ending() -> void:
 
 
 func _make_button(txt: String, pos: Vector2, sz: Vector2, bg_col: Color, font_sz: int = 15) -> Button:
-	var btn := Button.new()
-	btn.text = txt
-	btn.position = pos
-	btn.custom_minimum_size = sz
-	btn.size = sz
-	btn.add_theme_font_size_override("font_size", font_sz)
-	var normal := StyleBoxFlat.new()
-	normal.bg_color = bg_col
-	normal.border_color = bg_col.lightened(0.3)
-	normal.set_border_width_all(2)
-	var hover := normal.duplicate() as StyleBoxFlat
-	hover.bg_color = bg_col.lightened(0.15)
-	var disabled := normal.duplicate() as StyleBoxFlat
-	disabled.bg_color = Color(0.13, 0.13, 0.14)
-	disabled.border_color = Color(0.22, 0.22, 0.23)
-	btn.add_theme_stylebox_override("normal", normal)
-	btn.add_theme_stylebox_override("hover", hover)
-	btn.add_theme_stylebox_override("pressed", hover)
-	btn.add_theme_stylebox_override("disabled", disabled)
-	return btn
+	var variant: String = "steel"
+	var txt_col := Color(0.94, 0.95, 0.90)
+	if bg_col.r > 0.45 and bg_col.g < 0.32:
+		variant = "amber"
+		txt_col = Color(1.0, 0.94, 0.78)
+	elif bg_col.g > bg_col.r * 1.4:
+		variant = "green"
+		txt_col = Color(0.76, 1.0, 0.82)
+	return SkeuoUI.make_button(txt, pos, sz, variant, txt_col, font_sz)

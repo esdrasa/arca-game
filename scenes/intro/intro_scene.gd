@@ -99,58 +99,54 @@ func _build_dithered_backdrop() -> void:
 
 
 func _build_ui() -> void:
-	# Tarja superior de dossiê militar
-	var top_strip := ColorRect.new()
-	top_strip.color = Color(0.04, 0.04, 0.045, 0.88)
-	top_strip.position = Vector2(0, 0)
-	top_strip.size = Vector2(1280, 56)
+	# Tarja superior metálica rebitada de dossiê militar + faixa de perigo
+	var top_strip := SkeuoUI.make_panel(Vector2(0, 0), Vector2(1280, 56), "riveted", Color(0.90, 0.88, 0.86))
 	add_child(top_strip)
+	add_child(SkeuoUI.make_hazard_strip(Vector2(0, 52), Vector2(1280, 5), 0.80))
 
 	_tag_lbl = Label.new()
 	_tag_lbl.position = Vector2(36, 15)
 	_tag_lbl.size = Vector2(960, 26)
 	_tag_lbl.add_theme_font_size_override("font_size", 15)
-	_tag_lbl.add_theme_color_override("font_color", Color(0.95, 0.62, 0.24))
+	_tag_lbl.add_theme_color_override("font_color", Color(0.98, 0.72, 0.28))
+	_tag_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.02, 0.9))
+	_tag_lbl.add_theme_constant_override("outline_size", 2)
 	add_child(_tag_lbl)
 
-	_btn_skip = _make_button("PULAR INTRO >>", Vector2(1078, 10), Vector2(180, 36), Color(0.15, 0.15, 0.16), 14)
+	_btn_skip = SkeuoUI.make_button("PULAR INTRO >>", Vector2(1078, 9), Vector2(180, 38), "steel", Color(0.90, 0.92, 0.86), 14)
 	_btn_skip.pressed.connect(_enter_phase1)
 	add_child(_btn_skip)
 
-	# Caixa narrativa inferior limpa (texto suave fora do shader de dithering!)
-	var box := Panel.new()
-	box.position = Vector2(76, 464)
-	box.size = Vector2(1128, 224)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.05, 0.055, 0.06, 0.92)
-	sb.border_color = Color(0.54, 0.36, 0.20)
-	sb.set_border_width_all(2)
-	box.add_theme_stylebox_override("panel", sb)
+	# Caixa narrativa inferior em estilo terminal militar blindado (chassi rebitado + CRT!)
+	var box := SkeuoUI.make_panel(Vector2(70, 456), Vector2(1140, 236), "riveted")
 	add_child(box)
 
+	var crt := SkeuoUI.make_panel(Vector2(20, 18), Vector2(1100, 144), "crt_green")
+	box.add_child(crt)
+
 	_title_lbl = Label.new()
-	_title_lbl.position = Vector2(28, 16)
-	_title_lbl.size = Vector2(1072, 36)
-	_title_lbl.add_theme_font_size_override("font_size", 26)
-	_title_lbl.add_theme_color_override("font_color", Color(0.98, 0.80, 0.36))
-	box.add_child(_title_lbl)
+	_title_lbl.position = Vector2(20, 12)
+	_title_lbl.size = Vector2(1060, 34)
+	_title_lbl.add_theme_font_size_override("font_size", 24)
+	_title_lbl.add_theme_color_override("font_color", Color(0.98, 0.82, 0.34))
+	crt.add_child(_title_lbl)
 
 	_body_lbl = RichTextLabel.new()
-	_body_lbl.position = Vector2(28, 60)
-	_body_lbl.size = Vector2(1072, 98)
+	_body_lbl.position = Vector2(20, 50)
+	_body_lbl.size = Vector2(1060, 84)
 	_body_lbl.bbcode_enabled = true
-	_body_lbl.add_theme_font_size_override("normal_font_size", 19)
-	_body_lbl.add_theme_color_override("default_color", Color(0.92, 0.90, 0.85))
-	box.add_child(_body_lbl)
+	_body_lbl.add_theme_font_size_override("normal_font_size", 18)
+	_body_lbl.add_theme_color_override("default_color", Color(0.72, 0.98, 0.76))
+	crt.add_child(_body_lbl)
 
 	_dots_lbl = Label.new()
-	_dots_lbl.position = Vector2(28, 174)
-	_dots_lbl.size = Vector2(360, 28)
+	_dots_lbl.position = Vector2(24, 180)
+	_dots_lbl.size = Vector2(460, 28)
 	_dots_lbl.add_theme_font_size_override("font_size", 14)
-	_dots_lbl.add_theme_color_override("font_color", Color(0.68, 0.66, 0.62))
+	_dots_lbl.add_theme_color_override("font_color", Color(0.84, 0.82, 0.74))
 	box.add_child(_dots_lbl)
 
-	_btn_next = _make_button("CONTINUAR (ESPAÇO) ->", Vector2(784, 162), Vector2(316, 46), Color(0.46, 0.18, 0.14), 16)
+	_btn_next = SkeuoUI.make_button("PRÓXIMO REGISTRO ->", Vector2(768, 170), Vector2(352, 48), "amber", Color(1.0, 0.94, 0.76), 16)
 	_btn_next.pressed.connect(_advance_slide)
 	box.add_child(_btn_next)
 
@@ -165,7 +161,7 @@ func _apply_slide(idx: int) -> void:
 	_dots_lbl.text = "REGISTRO %d / %d  —  Pressione ESPAÇO para avançar" % [idx + 1, SLIDES.size()]
 
 	if idx == SLIDES.size() - 1:
-		_btn_next.text = "ASSUMIR O VAGÃO (30 ESTAÇÕES) ->"
+		_btn_next.text = "ASSUMIR O VAGÃO (36 ESTAÇÕES) ->"
 	else:
 		_btn_next.text = "PRÓXIMO REGISTRO ->"
 

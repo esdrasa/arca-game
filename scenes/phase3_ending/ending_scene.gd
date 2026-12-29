@@ -7,9 +7,14 @@ extends Control
 ## 4) Relatório final do destino da sociedade e de cada personagem
 
 const WORLD_TEX_PATH: String = "res://assets/textures/ark_world_opening.jpg"
+const RAIDER_TEX_PATH: String = "res://assets/textures/chars/char_raider_invader.png"
 
 var _ending: Dictionary = {}
 var _world_tex: Texture2D = null
+var _steel_tex: Texture2D = null
+var _hazard_tex: Texture2D = null
+var _raider_tex: Texture2D = null
+var _led_amber_on: Texture2D = null
 var _time: float = 0.0
 var _phase: int = 0 # 0=despressurizando, 1=rampa abrindo, 2=sobreviventes saindo, 3=epílogo
 var _ramp_open: float = 0.0 # 0.0=fechada, 1.0=aberta
@@ -26,6 +31,7 @@ var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	_rng.randomize()
+	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	if GameState.approved_residents.is_empty():
 		var defaults := CandidatesFactory.create_mvp_candidates()
@@ -35,6 +41,11 @@ func _ready() -> void:
 	_ending = GameState.evaluate_ending()
 	if ResourceLoader.exists(WORLD_TEX_PATH):
 		_world_tex = load(WORLD_TEX_PATH) as Texture2D
+	if ResourceLoader.exists(RAIDER_TEX_PATH):
+		_raider_tex = load(RAIDER_TEX_PATH) as Texture2D
+	_steel_tex = SkeuoUI.tex("tex_riveted_rust_steel.png")
+	_hazard_tex = SkeuoUI.tex("tex_hazard_grunge.png")
+	_led_amber_on = SkeuoUI.tex("led_amber_on.png")
 
 	_build_cinematic_ui()
 	_spawn_exiting_survivors()
@@ -243,21 +254,20 @@ func _draw() -> void:
 				var sy: float = 440.0 - fmod(_time * 28.0 + float(p_i) * 90.0, 360.0)
 				draw_circle(Vector2(sx + sin(_time + float(p_i)) * 18.0, sy), 34.0 + float(p_i) * 10.0, Color(0.08, 0.07, 0.07, 0.45))
 	elif mode == "zombies":
-		# Neblina verde radioativa + horda de ZUMBIS/MUTANTES RADIOATIVOS cambaleando na névoa!
-		draw_rect(Rect2(0, 0, w, 540), Color(0.16, 0.36, 0.12, 0.32))
+		# Neblina verde radioativa + horda de ZUMBIS/MUTANTES PS2 cambaleando na névoa!
+		draw_rect(Rect2(0, 0, w, 540), Color(0.14, 0.34, 0.10, 0.34))
 		for z_i in range(7):
-			var zx: float = 180.0 + float(z_i) * 155.0 + sin(_time * 2.2 + float(z_i) * 1.4) * 16.0
-			var zy: float = 470.0 + float(z_i % 3) * 14.0 - minf(_time * 4.0, 34.0)
-			var lean: float = sin(_time * 5.0 + float(z_i)) * 8.0
-			# Corpo cambaleante + braços estendidos + olhos verdes brilhando!
-			draw_rect(Rect2(zx - 12 + lean * 0.4, zy - 68, 24, 48), Color(0.08, 0.11, 0.08, 0.90))
-			draw_rect(Rect2(zx - 10, zy - 22, 8, 22), Color(0.06, 0.08, 0.06, 0.90))
-			draw_rect(Rect2(zx + 2, zy - 22, 8, 22), Color(0.06, 0.08, 0.06, 0.90))
-			draw_line(Vector2(zx - 12 + lean * 0.4, zy - 56), Vector2(zx - 32 + lean, zy - 44), Color(0.08, 0.12, 0.08, 0.9), 6.0)
-			draw_line(Vector2(zx + 12 + lean * 0.4, zy - 56), Vector2(zx + 32 + lean, zy - 46), Color(0.08, 0.12, 0.08, 0.9), 6.0)
-			draw_circle(Vector2(zx + lean * 0.6, zy - 78), 11.0, Color(0.10, 0.14, 0.10, 0.92))
-			draw_circle(Vector2(zx - 4 + lean * 0.6, zy - 80), 2.5, Color(0.55, 1.0, 0.30))
-			draw_circle(Vector2(zx + 4 + lean * 0.6, zy - 80), 2.5, Color(0.55, 1.0, 0.30))
+			var zx: float = 160.0 + float(z_i) * 160.0 + sin(_time * 2.2 + float(z_i) * 1.4) * 16.0
+			var zy: float = 492.0 + float(z_i % 3) * 16.0 - minf(_time * 4.5, 36.0)
+			var lean: float = sin(_time * 5.0 + float(z_i)) * 6.0
+			if _raider_tex != null:
+				var zw: float = 78.0 + float(z_i % 2) * 16.0
+				var zh: float = zw * 1.52
+				draw_texture_rect(_raider_tex, Rect2(zx - zw * 0.5 + lean, zy - zh, zw, zh), false, Color(0.28, 0.42, 0.24, 0.92))
+				draw_circle(Vector2(zx - 4 + lean, zy - zh * 0.84), 2.5, Color(0.55, 1.0, 0.30))
+				draw_circle(Vector2(zx + 4 + lean, zy - zh * 0.84), 2.5, Color(0.55, 1.0, 0.30))
+			else:
+				draw_rect(Rect2(zx - 12 + lean * 0.4, zy - 68, 24, 48), Color(0.08, 0.11, 0.08, 0.90))
 
 	# Partículas atmosféricas (poeira dourada, brasas ou esporos radioativos)
 	var dust_col: Color = Color(0.98, 0.88, 0.55, 0.48)
@@ -285,24 +295,26 @@ func _draw() -> void:
 	draw_line(Vector2(236, deck_top) + shake_off, Vector2(64, 720) + shake_off, Color(0.84, 0.62, 0.18), 5.0)
 	draw_line(Vector2(1044, deck_top) + shake_off, Vector2(1216, 720) + shake_off, Color(0.84, 0.62, 0.18), 5.0)
 
-	# 3) Grande comporta blindada que desce (estilo rampa frontal de 2012!)
+	# 3) Grande comporta blindada de aço rebitado que desce (estilo rampa frontal de 2012!)
 	if _ramp_open < 0.99:
 		var door_top_y: float = lerpf(0.0, 690.0, _ramp_open)
 		var door_rect := Rect2(shake_off.x, door_top_y + shake_off.y, w, h - door_top_y + 40.0)
-		draw_rect(door_rect, Color(0.10, 0.105, 0.11))
-		# Vigas hidráulicas e textura industrial
-		draw_rect(Rect2(shake_off.x, door_top_y + shake_off.y, w, 26), Color(0.20, 0.21, 0.22))
-		for s in range(36):
-			var col: Color = Color(0.82, 0.58, 0.14) if s % 2 == 0 else Color(0.09, 0.09, 0.09)
-			draw_rect(Rect2(s * 36 + shake_off.x, door_top_y + 26 + shake_off.y, 36, 10), col)
-		# Pistões laterais
-		draw_rect(Rect2(60 + shake_off.x, door_top_y + 40, 28, h), Color(0.24, 0.24, 0.25))
-		draw_rect(Rect2(w - 88 + shake_off.x, door_top_y + 40, 28, h), Color(0.24, 0.24, 0.25))
+		if _steel_tex != null:
+			draw_texture_rect_region(_steel_tex, door_rect, Rect2(0, 0, w, maxf(door_rect.size.y, 16.0)), Color(0.88, 0.86, 0.84))
+		else:
+			draw_rect(door_rect, Color(0.10, 0.105, 0.11))
+		draw_rect(Rect2(shake_off.x, door_top_y + shake_off.y, w, 24), Color(0.18, 0.18, 0.19))
+		if _hazard_tex != null:
+			draw_texture_rect_region(_hazard_tex, Rect2(shake_off.x, door_top_y + 24 + shake_off.y, w, 14), Rect2(0, 0, w, 40), Color.WHITE)
+		# Pistões hidráulicos laterais
+		draw_rect(Rect2(60 + shake_off.x, door_top_y + 42, 28, h), Color(0.24, 0.24, 0.25))
+		draw_rect(Rect2(w - 88 + shake_off.x, door_top_y + 42, 28, h), Color(0.24, 0.24, 0.25))
 
-		# Luz de alerta âmbar piscando na comporta fechada
-		var blink: float = 0.35 + 0.65 * (0.5 + 0.5 * sin(_time * 9.0))
-		draw_circle(Vector2(180 + shake_off.x, door_top_y + 90), 16.0, Color(0.98, 0.45, 0.14, blink))
-		draw_circle(Vector2(w - 180 + shake_off.x, door_top_y + 90), 16.0, Color(0.98, 0.45, 0.14, blink))
+		# Luzes piloto físicas âmbar piscando na comporta
+		var blink: bool = sin(_time * 9.0) > 0.0
+		if _led_amber_on != null:
+			draw_texture_rect(_led_amber_on, Rect2(162 + shake_off.x, door_top_y + 72, 36, 36), false, Color.WHITE if blink else Color(0.35, 0.35, 0.35))
+			draw_texture_rect(_led_amber_on, Rect2(w - 198 + shake_off.x, door_top_y + 72, 36, 36), false, Color.WHITE if blink else Color(0.35, 0.35, 0.35))
 
 	# 4) Vapor / poeira saindo pelas frestas hidráulicas durante a abertura
 	if _steam_alpha > 0.02:
@@ -320,38 +332,35 @@ func _draw() -> void:
 func _build_report_panel() -> void:
 	var title_col: Color = _ending["color"]
 
-	_report_panel = Panel.new()
-	_report_panel.position = Vector2(90, 38)
-	_report_panel.size = Vector2(1100, 444)
+	_report_panel = SkeuoUI.make_panel(Vector2(84, 34), Vector2(1112, 464), "riveted", Color(0.96, 0.94, 0.92, 0.96))
 	_report_panel.visible = false
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.05, 0.06, 0.07, 0.86)
-	sb.border_color = title_col
-	sb.set_border_width_all(3)
-	_report_panel.add_theme_stylebox_override("panel", sb)
 	add_child(_report_panel)
+	_report_panel.add_child(SkeuoUI.make_hazard_strip(Vector2(16, 6), Vector2(1080, 6), 0.78))
+
+	var rep_crt := SkeuoUI.make_panel(Vector2(24, 20), Vector2(1064, 366), "crt_amber")
+	_report_panel.add_child(rep_crt)
 
 	var lbl_title := Label.new()
-	lbl_title.position = Vector2(24, 16)
-	lbl_title.size = Vector2(1052, 42)
+	lbl_title.position = Vector2(20, 14)
+	lbl_title.size = Vector2(1024, 42)
 	lbl_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl_title.add_theme_font_size_override("font_size", 30)
+	lbl_title.add_theme_font_size_override("font_size", 28)
 	lbl_title.add_theme_color_override("font_color", title_col)
 	lbl_title.text = String(_ending["title"])
-	_report_panel.add_child(lbl_title)
+	rep_crt.add_child(lbl_title)
 
 	var lbl_sub := Label.new()
-	lbl_sub.position = Vector2(24, 60)
-	lbl_sub.size = Vector2(1052, 28)
+	lbl_sub.position = Vector2(20, 56)
+	lbl_sub.size = Vector2(1024, 28)
 	lbl_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl_sub.add_theme_font_size_override("font_size", 18)
-	lbl_sub.add_theme_color_override("font_color", Color(0.86, 0.88, 0.86))
+	lbl_sub.add_theme_font_size_override("font_size", 17)
+	lbl_sub.add_theme_color_override("font_color", Color(0.88, 0.90, 0.86))
 	lbl_sub.text = String(_ending["subtitle"])
-	_report_panel.add_child(lbl_sub)
+	rep_crt.add_child(lbl_sub)
 
 	var details := RichTextLabel.new()
-	details.position = Vector2(36, 98)
-	details.size = Vector2(1028, 270)
+	details.position = Vector2(28, 92)
+	details.size = Vector2(1008, 256)
 	details.bbcode_enabled = true
 	details.add_theme_font_size_override("normal_font_size", 16)
 	details.add_theme_color_override("default_color", Color(0.92, 0.94, 0.90))
@@ -388,16 +397,16 @@ func _build_report_panel() -> void:
 		] +
 		"[color=#f4d35e]DESTINO DOS MORADORES DA ARCA #04:[/color]\n%s" % "\n".join(residents_lines)
 	)
-	_report_panel.add_child(details)
+	rep_crt.add_child(details)
 
-	var btn_replay := _make_button("REVER ABERTURA", Vector2(210, 380), Vector2(260, 48), Color(0.20, 0.24, 0.28), 16)
+	var btn_replay := SkeuoUI.make_button("REVER ABERTURA", Vector2(216, 398), Vector2(260, 50), "steel", Color(0.92, 0.94, 0.90), 16)
 	btn_replay.pressed.connect(func() -> void:
 		AudioManager.play_click()
 		get_tree().reload_current_scene()
 	)
 	_report_panel.add_child(btn_replay)
 
-	var btn_new := _make_button("NOVA PARTIDA (PORTÃO)", Vector2(510, 380), Vector2(360, 48), Color(0.18, 0.44, 0.28), 17)
+	var btn_new := SkeuoUI.make_button("NOVA PARTIDA (ESTAÇÕES)", Vector2(516, 398), Vector2(360, 50), "green", Color(0.78, 1.0, 0.82), 17)
 	btn_new.pressed.connect(func() -> void:
 		AudioManager.play_click()
 		get_tree().change_scene_to_file("res://scenes/phase1_gate/gate_scene.tscn")
@@ -406,18 +415,5 @@ func _build_report_panel() -> void:
 
 
 func _make_button(txt: String, pos: Vector2, sz: Vector2, bg_col: Color, font_sz: int = 16) -> Button:
-	var btn := Button.new()
-	btn.text = txt
-	btn.position = pos
-	btn.size = sz
-	btn.add_theme_font_size_override("font_size", font_sz)
-	var normal := StyleBoxFlat.new()
-	normal.bg_color = bg_col
-	normal.border_color = bg_col.lightened(0.30)
-	normal.set_border_width_all(2)
-	var hover := normal.duplicate() as StyleBoxFlat
-	hover.bg_color = bg_col.lightened(0.16)
-	btn.add_theme_stylebox_override("normal", normal)
-	btn.add_theme_stylebox_override("hover", hover)
-	btn.add_theme_stylebox_override("pressed", hover)
-	return btn
+	var variant: String = "green" if bg_col.g > bg_col.r * 1.4 else "steel"
+	return SkeuoUI.make_button(txt, pos, sz, variant, Color(0.94, 0.95, 0.90), font_sz)
