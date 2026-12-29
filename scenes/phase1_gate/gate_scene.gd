@@ -34,7 +34,7 @@ var _led_header: Label
 var _top_stats: Label
 var _shockwave_bar: ProgressBar
 var _shockwave_lbl: Label
-var _portrait: PortraitView
+var _portrait: WagonDoorView
 var _rail_view: RailCartView
 var _quote_label: RichTextLabel
 var _doc_label: RichTextLabel
@@ -197,8 +197,8 @@ func _build_ui() -> void:
 	_shockwave_bar.add_theme_stylebox_override("fill", bar_fill)
 	add_child(_shockwave_bar)
 
-	# ESQUERDA SUPERIOR: Visão em 1ª pessoa do Portão (estilo The Last Elevator)
-	_portrait = PortraitView.new()
+	# ESQUERDA SUPERIOR: Visão em 1ª pessoa do Vagão (porta de vidro + dithering estilo Last Route!)
+	_portrait = WagonDoorView.new()
 	_portrait.position = Vector2(18, 62)
 	_portrait.size = Vector2(676, 390)
 	add_child(_portrait)
@@ -317,7 +317,7 @@ func _load_current_candidate() -> void:
 	_transition_lock = false
 	_progress_bar.visible = false
 
-	_portrait.set_resident(r)
+	_portrait.set_resident_arriving(r, _index, _candidates.size() - _index - 1)
 	_rail_view.set_current_gate(_index, r)
 	_quote_label.text = "[color=#e9c46a]%s NO PORTÃO G%02d:[/color]\n\"%s\"" % [r.display_name.to_upper(), _index + 1, r.quote]
 
@@ -449,8 +449,8 @@ func _on_approve_pressed() -> void:
 	_portrait.show_stamp(true)
 	AudioManager.play_stamp_approve()
 	_refresh_tool_buttons()
-	await _rail_view.animate_board_and_advance(r, _index + 1)
-	await get_tree().create_timer(0.28).timeout
+	_rail_view.animate_board_and_advance(r, _index + 1)
+	await _portrait.play_board_and_drive_sequence()
 	_index += 1
 	_load_current_candidate()
 
@@ -463,11 +463,9 @@ func _on_reject_pressed() -> void:
 	var r: ResidentData = _candidates[_index]
 	GameState.reject_resident(r)
 	_portrait.show_stamp(false)
-	_portrait.close_doors()
-	AudioManager.play_door_slam()
 	_refresh_tool_buttons()
 	_rail_view.animate_reject_and_advance(_index + 1)
-	await get_tree().create_timer(0.50).timeout
+	await _portrait.play_reject_and_drive_sequence()
 	_index += 1
 	_load_current_candidate()
 
