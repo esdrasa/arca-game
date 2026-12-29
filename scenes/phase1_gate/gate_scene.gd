@@ -1,27 +1,48 @@
 extends Control
 
-## Fase 1 — O Portão da Arca: estética sombria industrial inspirada em "The Last Elevator"
-## com comporta blindada frontal à esquerda e painel metálico de controle + documentos à direita.
+## Fase 1 — O Portão da Arca sob iminência nuclear:
+## - Cronômetro regressivo contínuo com onda de choque se aproximando e explosões distantes
+## - Bateria limitada no Detector Geiger (4 cargas) + animação lenta de varredura (~2.2s)
+## - Animação de descriptografia do Dossiê (~2.6s) e digitação do Interrogatório (~1.6s)
+##   enquanto o relógio nuclear continua correndo!
 
-const GATE_TIME_SECONDS: float = 180.0
+const GATE_TIME_SECONDS: float = 110.0
+const MAX_GEIGER_CHARGES: int = 4
+const GEIGER_DURATION: float = 2.2
+const DOSSIER_DURATION: float = 2.6
+const INTERROGATE_DURATION: float = 1.6
 
 var _candidates: Array[ResidentData] = []
 var _index: int = 0
 var _time_left: float = GATE_TIME_SECONDS
+var _geiger_charges: int = MAX_GEIGER_CHARGES
 var _phase_finished: bool = false
 var _transition_lock: bool = false
 
+# Estado de inspeção do candidato atual
 var _geiger_checked: bool = false
 var _dossier_checked: bool = false
 var _interrogated: bool = false
+var _active_task: String = "" # "", "geiger", "dossier", "interrogate"
+var _task_elapsed: float = 0.0
+var _task_tick_accum: float = 0.0
+
+# Escalada de urgência
+var _next_blast_timer: float = 18.0
+var _heartbeat_timer: float = 0.0
+var _rng := RandomNumberGenerator.new()
 
 # UI refs
 var _led_header: Label
 var _top_stats: Label
+var _shockwave_bar: ProgressBar
+var _shockwave_lbl: Label
 var _portrait: PortraitView
 var _quote_label: RichTextLabel
 var _doc_label: RichTextLabel
+var _battery_label: Label
 var _terminal_label: RichTextLabel
+var _progress_bar: ProgressBar
 var _btn_geiger: Button
 var _btn_dossier: Button
 var _btn_interrogate: Button
@@ -32,6 +53,7 @@ var _end_summary: Label
 
 
 func _ready() -> void:
+	_rng.randomize()
 	GameState.reset_run()
 	_candidates = CandidatesFactory.create_mvp_candidates()
 	_build_ui()
@@ -41,98 +63,220 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _phase_finished:
 		return
+
 	_time_left = maxf(_time_left - delta, 0.0)
-	_update_top_bar()
+	var urgency: float = clampf(1.0 - (_time_left / GATE_TIME_SECONDS), 0.0, 1.0)
+	_portrait.urgency = urgency
+
+	# Explosões nucleares distantes cada vez mais frequentes
+	_next_blast_timer -= delta
+	if _next_blast_timer <= 0.0:
+		_portrait.trigger_blast_flash(0.55 + urgency * 0.45)
+		AudioManager.play_distant_explosion()
+		_next_blast_timer = lerpf(21.0, 7.5, urgency)
+
+	# Batimento cardíaco acelerando nos últimos 35 segundos!
+	if _time_left <= 35.0 and _time_left > 0.0:
+		_heartbeat_timer -= delta
+		if _heartbeat_timer <= 0.0:
+			AudioManager.play_heartbeat()
+			_heartbeat_timer = lerpf(0.95, 0.42, clampf((35.0 - _time_left) / 35.0, 0.0, 1.0))
+
+	# Atualiza animações demoradas (Geiger / Dossiê / Interrogatório) com o relógio correndo!
+	if _active_task != "":
+		_process_active_task(delta)
+
+	_update_top_bar(urgency)
+
 	if _time_left <= 0.0:
-		_finish_gate_phase("SIRENE NUCLEAR! O TEMPO ACABOU — COMPORTAS SELANDO!")
+		_finish_gate_phase("ONDA DE CHOQUE ATINGIU O SETOR! COMPORTA SELADA DE EMERGÊNCIA!")
+
+
+func _process_active_task(delta: float) -> void:
+	if _index >= _candidates.size():
+		_active_task = ""
+		return
+	var r: ResidentData = _candidates[_index]
+	_task_elapsed += delta
+	_task_tick_accum += delta
+
+	if _active_task == "geiger":
+		var p: float = clampf(_task_elapsed / GEIGER_DURATION, 0.0, 1.0)
+		_progress_bar.visible = true
+		_progress_bar.value = p * 100.0
+		_portrait.update_geiger_animation(p)
+		if _task_tick_accum >= 0.24:
+			_task_tick_accum = 0.0
+			AudioManager.play_geiger(clampf(r.radiation_msv / 4.2, 0.12, 1.0))
+		if p >= 1.0:
+			_geiger_checked = true
+			_active_task = ""
+			_progress_bar.visible = false
+			_portrait.finish_geiger_animation()
+			_refresh_terminal()
+			_refresh_tool_buttons()
+
+	elif _active_task == "dossier":
+		var p: float = clampf(_task_elapsed / DOSSIER_DURATION, 0.0, 1.0)
+		_progress_bar.visible = true
+		_progress_bar.value = p * 100.0
+		if _task_tick_accum >= 0.20:
+			_task_tick_accum = 0.0
+			AudioManager.play_data_beep(0.85 + p * 0.5)
+		var step_txt: String = "> CONECTANDO REDE FEDERAL..."
+		if p > 0.35:
+			step_txt += "\n> DESCRIPTOGRAFANDO ARQUIVO CONFIDENCIAL [%d%%]..." % int(p * 100.0)
+		if p > 0.70:
+			step_txt += "\n> CRUZANDO BIOMETRIA E HISTÓRICO POLÍTICO..."
+		_terminal_label.text = "[color=#ffd166]%s[/color]" % step_txt
+		if p >= 1.0:
+			_dossier_checked = true
+			_active_task = ""
+			_progress_bar.visible = false
+			AudioManager.play_click()
+			_refresh_terminal()
+			_refresh_tool_buttons()
+
+	elif _active_task == "interrogate":
+		var p: float = clampf(_task_elapsed / INTERROGATE_DURATION, 0.0, 1.0)
+		_progress_bar.visible = true
+		_progress_bar.value = p * 100.0
+		var chars: int = int(ceil(float(r.interrogate_reply.length()) * p))
+		var partial: String = r.interrogate_reply.left(chars)
+		_quote_label.text = "[color=#e9c46a]%s NA PORTA:[/color]\n\"%s\"\n\n[color=#ffd166]RESPOSTA:[/color] \"%s\"" % [
+			r.display_name.to_upper(), r.quote, partial
+		]
+		if _task_tick_accum >= 0.16:
+			_task_tick_accum = 0.0
+			AudioManager.play_data_beep(0.65)
+		if p >= 1.0:
+			_interrogated = true
+			_active_task = ""
+			_progress_bar.visible = false
+			_refresh_tool_buttons()
 
 
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 
-	# Fundo metálico industrial escuro
 	var bg := ColorRect.new()
-	bg.color = Color(0.05, 0.05, 0.055)
+	bg.color = Color(0.045, 0.045, 0.05)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 
-	# Barra superior estilo painel LED industrial (como o display "50F / 41" das referências)
+	# Barra superior com display LED + proximidade da onda de choque
 	var top_bar := ColorRect.new()
-	top_bar.color = Color(0.09, 0.085, 0.08)
+	top_bar.color = Color(0.085, 0.08, 0.075)
 	top_bar.position = Vector2(0, 0)
-	top_bar.size = Vector2(1280, 50)
+	top_bar.size = Vector2(1280, 56)
 	add_child(top_bar)
 
-	var led_panel := _make_panel(Vector2(18, 7), Vector2(168, 36), Color(0.03, 0.03, 0.03), Color(0.36, 0.24, 0.16))
+	var led_panel := _make_panel(Vector2(18, 8), Vector2(168, 40), Color(0.03, 0.03, 0.03), Color(0.42, 0.24, 0.16))
 	add_child(led_panel)
 
-	_led_header = _make_label(Vector2(24, 11), Vector2(156, 28), 20, Color(0.98, 0.48, 0.18))
+	_led_header = _make_label(Vector2(24, 13), Vector2(156, 30), 20, Color(0.98, 0.48, 0.18))
 	_led_header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_led_header)
 
-	_top_stats = _make_label(Vector2(204, 13), Vector2(1056, 26), 17, Color(0.86, 0.84, 0.78))
+	_top_stats = _make_label(Vector2(200, 8), Vector2(680, 24), 16, Color(0.90, 0.88, 0.82))
 	add_child(_top_stats)
 
-	# ESQUERDA: Grande janela da comporta blindada (visão em 1ª pessoa do corredor!)
+	_shockwave_lbl = _make_label(Vector2(200, 32), Vector2(680, 20), 13, Color(0.98, 0.42, 0.30))
+	add_child(_shockwave_lbl)
+
+	_shockwave_bar = ProgressBar.new()
+	_shockwave_bar.position = Vector2(900, 14)
+	_shockwave_bar.size = Vector2(362, 28)
+	_shockwave_bar.min_value = 0.0
+	_shockwave_bar.max_value = 100.0
+	_shockwave_bar.show_percentage = false
+	var bar_bg := StyleBoxFlat.new()
+	bar_bg.bg_color = Color(0.14, 0.08, 0.08)
+	bar_bg.border_color = Color(0.55, 0.22, 0.18)
+	bar_bg.set_border_width_all(2)
+	var bar_fill := StyleBoxFlat.new()
+	bar_fill.bg_color = Color(0.88, 0.24, 0.18)
+	_shockwave_bar.add_theme_stylebox_override("background", bar_bg)
+	_shockwave_bar.add_theme_stylebox_override("fill", bar_fill)
+	add_child(_shockwave_bar)
+
+	# ESQUERDA: Janela da comporta blindada
 	_portrait = PortraitView.new()
-	_portrait.position = Vector2(18, 62)
-	_portrait.size = Vector2(676, 466)
+	_portrait.position = Vector2(18, 66)
+	_portrait.size = Vector2(676, 460)
 	add_child(_portrait)
 
-	# ESQUERDA INFERIOR: Legenda / fala do candidato na porta
-	var quote_bg := _make_panel(Vector2(18, 536), Vector2(676, 168), Color(0.08, 0.08, 0.085), Color(0.30, 0.24, 0.20))
+	# ESQUERDA INFERIOR: Fala do candidato
+	var quote_bg := _make_panel(Vector2(18, 534), Vector2(676, 170), Color(0.08, 0.08, 0.085), Color(0.30, 0.24, 0.20))
 	add_child(quote_bg)
 
 	_quote_label = RichTextLabel.new()
-	_quote_label.position = Vector2(34, 548)
-	_quote_label.size = Vector2(644, 144)
+	_quote_label.position = Vector2(34, 546)
+	_quote_label.size = Vector2(644, 146)
 	_quote_label.bbcode_enabled = true
-	_quote_label.add_theme_font_size_override("normal_font_size", 17)
+	_quote_label.add_theme_font_size_override("normal_font_size", 16)
 	_quote_label.add_theme_color_override("default_color", Color(0.90, 0.89, 0.85))
 	add_child(_quote_label)
 
-	# DIREITA: Painel metálico lateral da Arca (como o painel de botões do elevador!)
-	var right_shell := _make_panel(Vector2(708, 62), Vector2(554, 642), Color(0.11, 0.11, 0.115), Color(0.28, 0.24, 0.20))
+	# DIREITA: Painel metálico de controle
+	var right_shell := _make_panel(Vector2(708, 66), Vector2(554, 638), Color(0.11, 0.11, 0.115), Color(0.28, 0.24, 0.20))
 	add_child(right_shell)
 
-	# Ficha / Passaporte no topo do painel direito
-	var doc_bg := _make_panel(Vector2(724, 78), Vector2(522, 224), Color(0.14, 0.13, 0.11), Color(0.46, 0.36, 0.24))
+	var doc_bg := _make_panel(Vector2(724, 80), Vector2(522, 204), Color(0.14, 0.13, 0.11), Color(0.46, 0.36, 0.24))
 	add_child(doc_bg)
 
 	_doc_label = RichTextLabel.new()
 	_doc_label.position = Vector2(740, 90)
-	_doc_label.size = Vector2(490, 200)
+	_doc_label.size = Vector2(490, 184)
 	_doc_label.bbcode_enabled = true
 	_doc_label.add_theme_font_size_override("normal_font_size", 16)
 	_doc_label.add_theme_color_override("default_color", Color(0.95, 0.91, 0.82))
 	add_child(_doc_label)
 
-	# Botões de inspeção industrial
-	_btn_geiger = _make_button("GEIGER", Vector2(724, 314), Vector2(166, 48), Color(0.18, 0.28, 0.20), 15)
+	# Indicador de Bateria do Geiger
+	_battery_label = _make_label(Vector2(724, 290), Vector2(522, 24), 14, Color(0.55, 0.94, 0.58))
+	add_child(_battery_label)
+
+	# Botões de inspeção (agora com tempo real de execução + bateria no Geiger!)
+	_btn_geiger = _make_button("GEIGER (2.2s)", Vector2(724, 318), Vector2(166, 48), Color(0.18, 0.30, 0.20), 14)
 	_btn_geiger.pressed.connect(_on_geiger_pressed)
 	add_child(_btn_geiger)
 
-	_btn_dossier = _make_button("DOSSIÊ (-5s)", Vector2(902, 314), Vector2(166, 48), Color(0.18, 0.24, 0.32), 15)
+	_btn_dossier = _make_button("DOSSIÊ (2.6s)", Vector2(902, 318), Vector2(166, 48), Color(0.18, 0.24, 0.34), 14)
 	_btn_dossier.pressed.connect(_on_dossier_pressed)
 	add_child(_btn_dossier)
 
-	_btn_interrogate = _make_button("PERGUNTAR (-5s)", Vector2(1080, 314), Vector2(166, 48), Color(0.34, 0.24, 0.16), 14)
+	_btn_interrogate = _make_button("PERGUNTAR (1.6s)", Vector2(1080, 318), Vector2(166, 48), Color(0.36, 0.24, 0.16), 14)
 	_btn_interrogate.pressed.connect(_on_interrogate_pressed)
 	add_child(_btn_interrogate)
 
-	# Terminal de saída (estilo monitor verde-âmbar antigo)
-	var term_bg := _make_panel(Vector2(724, 374), Vector2(522, 186), Color(0.04, 0.06, 0.05), Color(0.24, 0.42, 0.30))
+	# Terminal de resultados + barra de progresso de operação
+	var term_bg := _make_panel(Vector2(724, 376), Vector2(522, 186), Color(0.04, 0.06, 0.05), Color(0.24, 0.42, 0.30))
 	add_child(term_bg)
 
 	_terminal_label = RichTextLabel.new()
 	_terminal_label.position = Vector2(740, 386)
-	_terminal_label.size = Vector2(490, 162)
+	_terminal_label.size = Vector2(490, 140)
 	_terminal_label.bbcode_enabled = true
-	_terminal_label.add_theme_font_size_override("normal_font_size", 16)
+	_terminal_label.add_theme_font_size_override("normal_font_size", 15)
 	_terminal_label.add_theme_color_override("default_color", Color(0.62, 0.90, 0.64))
 	add_child(_terminal_label)
 
-	# Botões táteis metálicos grandes de decisão (estilo OPEN / CLOSE do elevador)
+	_progress_bar = ProgressBar.new()
+	_progress_bar.position = Vector2(740, 534)
+	_progress_bar.size = Vector2(490, 18)
+	_progress_bar.min_value = 0.0
+	_progress_bar.max_value = 100.0
+	_progress_bar.visible = false
+	var pbg := StyleBoxFlat.new()
+	pbg.bg_color = Color(0.08, 0.14, 0.10)
+	var pfill := StyleBoxFlat.new()
+	pfill.bg_color = Color(0.32, 0.88, 0.46)
+	_progress_bar.add_theme_stylebox_override("background", pbg)
+	_progress_bar.add_theme_stylebox_override("fill", pfill)
+	add_child(_progress_bar)
+
+	# Botões de decisão (sempre acessíveis mesmo se quiser abortar uma checagem lenta por desespero!)
 	_btn_approve = _make_button("LIBERAR ENTRADA", Vector2(724, 578), Vector2(254, 108), Color(0.16, 0.40, 0.24), 18)
 	_btn_approve.pressed.connect(_on_approve_pressed)
 	add_child(_btn_approve)
@@ -141,19 +285,19 @@ func _build_ui() -> void:
 	_btn_reject.pressed.connect(_on_reject_pressed)
 	add_child(_btn_reject)
 
-	# Overlay final de transição para Fase 2
+	# Overlay final
 	_end_overlay = ColorRect.new()
 	_end_overlay.color = Color(0.03, 0.035, 0.04, 0.95)
 	_end_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_end_overlay.visible = false
 	add_child(_end_overlay)
 
-	_end_summary = _make_label(Vector2(100, 96), Vector2(1080, 390), 21, Color(0.96, 0.84, 0.52))
+	_end_summary = _make_label(Vector2(100, 92), Vector2(1080, 398), 20, Color(0.96, 0.84, 0.52))
 	_end_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_end_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_end_overlay.add_child(_end_summary)
 
-	var btn_enter := _make_button("SELAR COMPORTA -> DESCER PARA A ARCA (FASE 2)", Vector2(310, 520), Vector2(660, 74), Color(0.22, 0.42, 0.28), 20)
+	var btn_enter := _make_button("SELAR COMPORTA -> DESCER PARA A ARCA (FASE 2)", Vector2(310, 524), Vector2(660, 74), Color(0.22, 0.42, 0.28), 20)
 	btn_enter.pressed.connect(_on_enter_ark_pressed)
 	_end_overlay.add_child(btn_enter)
 
@@ -170,7 +314,9 @@ func _load_current_candidate() -> void:
 	_geiger_checked = false
 	_dossier_checked = false
 	_interrogated = false
+	_active_task = ""
 	_transition_lock = false
+	_progress_bar.visible = false
 
 	_portrait.set_resident(r)
 	_quote_label.text = "[color=#e9c46a]%s NA PORTA:[/color]\n\"%s\"" % [r.display_name.to_upper(), r.quote]
@@ -190,57 +336,91 @@ func _load_current_candidate() -> void:
 		"PASSAPORTE: [color=%s]%s[/color]%s" % [doc_color, r.doc_status, extra_txt]
 	)
 
-	_terminal_label.text = "[color=#76b87f]> SENSORES DA COMPORTA ATIVOS.\n> Faça a checagem de radiação, consulte o dossiê ou interrogue antes de abrir.[/color]"
-	_btn_geiger.disabled = false
-	_btn_dossier.disabled = false
-	_btn_interrogate.disabled = false
-	_update_top_bar()
+	_terminal_label.text = "[color=#76b87f]> EQUIPAMENTO PRONTO.\n> Cada verificação consome tempo real enquanto a onda de choque avança![/color]"
+	_refresh_battery_ui()
+	_refresh_tool_buttons()
+	_update_top_bar(clampf(1.0 - (_time_left / GATE_TIME_SECONDS), 0.0, 1.0))
 
 
-func _update_top_bar() -> void:
+func _refresh_battery_ui() -> void:
+	var blocks: String = ""
+	for i in range(MAX_GEIGER_CHARGES):
+		blocks += "█ " if i < _geiger_charges else "░ "
+	var pct: int = int((float(_geiger_charges) / float(MAX_GEIGER_CHARGES)) * 100.0)
+	_battery_label.text = "BATERIA DO DETECTOR GEIGER:  %s (%d/%d cargas — %d%%)" % [blocks, _geiger_charges, MAX_GEIGER_CHARGES, pct]
+	if _geiger_charges == 0:
+		_battery_label.add_theme_color_override("font_color", Color(0.96, 0.30, 0.24))
+	elif _geiger_charges == 1:
+		_battery_label.add_theme_color_override("font_color", Color(0.98, 0.76, 0.24))
+	else:
+		_battery_label.add_theme_color_override("font_color", Color(0.55, 0.94, 0.58))
+
+
+func _refresh_tool_buttons() -> void:
+	var busy: bool = _active_task != "" or _transition_lock or _phase_finished
+	_btn_geiger.disabled = busy or _geiger_checked or _geiger_charges <= 0
+	_btn_geiger.text = "SEM BATERIA" if _geiger_charges <= 0 else ("GEIGER OK" if _geiger_checked else "GEIGER (-25%)")
+	_btn_dossier.disabled = busy or _dossier_checked
+	_btn_dossier.text = "DOSSIÊ OK" if _dossier_checked else "DOSSIÊ (2.6s)"
+	_btn_interrogate.disabled = busy or _interrogated
+	_btn_interrogate.text = "INTERROGADO" if _interrogated else "PERGUNTAR (1.6s)"
+
+
+func _update_top_bar(urgency: float) -> void:
 	var mins: int = int(_time_left) / 60
 	var secs: int = int(_time_left) % 60
 	_led_header.text = "PORTA %02d/%02d" % [mini(_index + 1, _candidates.size()), _candidates.size()]
-	_top_stats.text = "VAGAS NA ARCA: %d/%d   |   SUPRIMENTOS: %d   |   MORAL INICIAL: %d   |   IMPACTO NUCLEAR: %02d:%02d" % [
+	_top_stats.text = "VAGAS: %d/%d   |   SUPRIMENTOS: %d   |   IMPACTO EM: %02d:%02d" % [
 		GameState.approved_residents.size(),
 		GameState.MAX_ARK_SLOTS,
 		GameState.supplies,
-		GameState.morale,
 		mins,
 		secs
 	]
+	if _time_left <= 35.0:
+		_top_stats.add_theme_color_override("font_color", Color(0.98, 0.34, 0.26))
+	elif _time_left <= 65.0:
+		_top_stats.add_theme_color_override("font_color", Color(0.98, 0.78, 0.32))
+	else:
+		_top_stats.add_theme_color_override("font_color", Color(0.90, 0.88, 0.82))
+
+	var dist_km: float = maxf(0.1, lerpf(24.0, 0.2, urgency))
+	_shockwave_lbl.text = "⚠ ONDA DE CHOQUE NUCLEAR APROXIMANDO: %.1f km" % dist_km
+	_shockwave_bar.value = urgency * 100.0
 
 
 func _on_geiger_pressed() -> void:
-	if _phase_finished or _transition_lock or _geiger_checked:
+	if _phase_finished or _transition_lock or _geiger_checked or _geiger_charges <= 0 or _active_task != "":
 		return
 	var r: ResidentData = _candidates[_index]
-	_geiger_checked = true
-	_btn_geiger.disabled = true
-	_portrait.trigger_geiger_scan()
-	AudioManager.play_geiger(clampf(r.radiation_msv / 4.0, 0.1, 1.0))
-	_refresh_terminal()
+	_geiger_charges -= 1
+	_refresh_battery_ui()
+	_active_task = "geiger"
+	_task_elapsed = 0.0
+	_task_tick_accum = 0.0
+	_portrait.start_geiger_animation(r.radiation_msv)
+	_terminal_label.text = "[color=#76b87f]> LIGANDO DETECTOR GEIGER... MANTENHA O CANDIDATO PARADO...[/color]"
+	_refresh_tool_buttons()
 
 
 func _on_dossier_pressed() -> void:
-	if _phase_finished or _transition_lock or _dossier_checked:
+	if _phase_finished or _transition_lock or _dossier_checked or _active_task != "":
 		return
-	_dossier_checked = true
-	_btn_dossier.disabled = true
-	_time_left = maxf(_time_left - 5.0, 0.0)
+	_active_task = "dossier"
+	_task_elapsed = 0.0
+	_task_tick_accum = 0.0
 	AudioManager.play_click()
-	_refresh_terminal()
+	_refresh_tool_buttons()
 
 
 func _on_interrogate_pressed() -> void:
-	if _phase_finished or _transition_lock or _interrogated:
+	if _phase_finished or _transition_lock or _interrogated or _active_task != "":
 		return
-	var r: ResidentData = _candidates[_index]
-	_interrogated = true
-	_btn_interrogate.disabled = true
-	_time_left = maxf(_time_left - 5.0, 0.0)
+	_active_task = "interrogate"
+	_task_elapsed = 0.0
+	_task_tick_accum = 0.0
 	AudioManager.play_click()
-	_quote_label.text += "\n\n[color=#ffd166]RESPOSTA:[/color] \"%s\"" % r.interrogate_reply
+	_refresh_tool_buttons()
 
 
 func _refresh_terminal() -> void:
@@ -250,17 +430,20 @@ func _refresh_terminal() -> void:
 		var status: String = "[color=#7ae582]SEGURO[/color]"
 		if r.radiation_msv >= 2.5:
 			status = "[color=#ff595e]PERIGO / CONTAMINADO![/color]"
-		elif r.radiation_msv >= 1.0:
+		elif r.radiation_msv >= 1.2:
 			status = "[color=#ffd166]EXPOSIÇÃO LEVE[/color]"
 		lines.append("> GEIGER: %.1f mSv — %s" % [r.radiation_msv, status])
 	if _dossier_checked:
 		lines.append("\n> [color=#90e0ef]%s[/color]" % r.dossier_note)
+	if lines.is_empty():
+		lines.append("> Nenhuma verificação concluída ainda.")
 	_terminal_label.text = "\n".join(lines)
 
 
 func _on_approve_pressed() -> void:
 	if _phase_finished or _transition_lock:
 		return
+	_cancel_active_task()
 	_transition_lock = true
 	var r: ResidentData = _candidates[_index]
 	GameState.approve_resident(r)
@@ -272,18 +455,26 @@ func _on_approve_pressed() -> void:
 func _on_reject_pressed() -> void:
 	if _phase_finished or _transition_lock:
 		return
+	_cancel_active_task()
 	_transition_lock = true
 	var r: ResidentData = _candidates[_index]
 	GameState.reject_resident(r)
 	_portrait.show_stamp(false)
 	_portrait.close_doors()
-	AudioManager.play_stamp_reject()
+	AudioManager.play_door_slam()
 	_advance_after_delay()
 
 
+func _cancel_active_task() -> void:
+	if _active_task == "geiger":
+		_portrait.finish_geiger_animation()
+	_active_task = ""
+	_progress_bar.visible = false
+
+
 func _advance_after_delay() -> void:
-	_update_top_bar()
-	var timer := get_tree().create_timer(0.55)
+	_refresh_tool_buttons()
+	var timer := get_tree().create_timer(0.50)
 	await timer.timeout
 	_index += 1
 	_load_current_candidate()
@@ -291,8 +482,9 @@ func _advance_after_delay() -> void:
 
 func _finish_gate_phase(headline: String) -> void:
 	_phase_finished = true
+	_cancel_active_task()
 	_portrait.close_doors()
-	AudioManager.play_alert()
+	AudioManager.play_distant_explosion()
 	if GameState.approved_residents.is_empty():
 		GameState.approve_resident(_candidates[0])
 	var names: Array[String] = []

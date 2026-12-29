@@ -1,41 +1,63 @@
 extends Node
 
-## Sintetizador retrô procedural (sem necessidade de arquivos .wav externos no MVP).
+## Sintetizador retrô procedural com sons de tensão nuclear, Geiger, terminal e batimento.
 
 var _player: AudioStreamPlayer
 var _generator: AudioStreamGenerator
 var _sample_rate: float = 22050.0
+var _rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
+	_rng.randomize()
 	_player = AudioStreamPlayer.new()
 	_generator = AudioStreamGenerator.new()
 	_generator.mix_rate = _sample_rate
-	_generator.buffer_length = 0.25
+	_generator.buffer_length = 0.45
 	_player.stream = _generator
-	_player.volume_db = -10.0
+	_player.volume_db = -9.0
 	add_child(_player)
 
 
 func play_click() -> void:
-	_play_tone(640.0, 0.04, 0.25)
+	_play_tone(660.0, 0.035, 0.22)
+
+
+func play_data_beep(pitch_scale: float = 1.0) -> void:
+	_play_tone(780.0 * pitch_scale, 0.025, 0.16)
 
 
 func play_stamp_approve() -> void:
-	_play_sweep(260.0, 520.0, 0.11, 0.35)
+	_play_sweep(260.0, 520.0, 0.12, 0.34)
 
 
 func play_stamp_reject() -> void:
-	_play_sweep(240.0, 110.0, 0.14, 0.4)
+	_play_sweep(220.0, 95.0, 0.16, 0.42)
+
+
+func play_door_slam() -> void:
+	_play_noise_burst(0.18, 0.42, 0.25)
+
+
+func play_distant_explosion() -> void:
+	_play_noise_burst(0.36, 0.50, 0.09)
+
+
+func play_heartbeat() -> void:
+	_play_sweep(95.0, 48.0, 0.10, 0.42)
 
 
 func play_geiger(danger_level: float = 0.2) -> void:
-	var freq: float = lerpf(850.0, 1550.0, clampf(danger_level, 0.0, 1.0))
-	_play_clicks(freq, 0.18, clampi(int(3 + danger_level * 8), 3, 11))
+	var freq: float = lerpf(850.0, 1650.0, clampf(danger_level, 0.0, 1.0))
+	_play_clicks(freq, 0.20, clampi(int(3 + danger_level * 10), 3, 13))
 
 
 func play_alert() -> void:
-	_play_sweep(580.0, 320.0, 0.22, 0.4)
+	_play_sweep(620.0, 310.0, 0.26, 0.42)
+
+
+func play_siren_pulse() -> void:
+	_play_sweep(340.0, 680.0, 0.28, 0.30)
 
 
 func _play_tone(freq: float, duration: float, amp: float) -> void:
@@ -80,7 +102,23 @@ func _play_clicks(freq: float, duration: float, pulses: int) -> void:
 		var local: int = i % step
 		var sample: float = 0.0
 		if local < 22:
-			sample = sin(float(i) * freq * TAU / _sample_rate) * 0.35
+			sample = sin(float(i) * freq * TAU / _sample_rate) * 0.36
+		pb.push_frame(Vector2(sample, sample))
+
+
+func _play_noise_burst(duration: float, amp: float, lowpass_alpha: float) -> void:
+	_ensure_playing()
+	var pb := _player.get_stream_playback() as AudioStreamGeneratorPlayback
+	if pb == null:
+		return
+	var frames: int = mini(int(_sample_rate * duration), pb.get_frames_available())
+	var lp: float = 0.0
+	for i in frames:
+		var t: float = float(i) / maxf(float(frames), 1.0)
+		var env: float = (1.0 - t) * (1.0 - t)
+		var white: float = _rng.randf_range(-1.0, 1.0)
+		lp = lp + lowpass_alpha * (white - lp)
+		var sample: float = clampf(lp * amp * env * 2.2, -0.9, 0.9)
 		pb.push_frame(Vector2(sample, sample))
 
 
