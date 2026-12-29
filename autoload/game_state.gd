@@ -34,6 +34,7 @@ var haunting_active: bool = false
 var haunting_pacified: bool = false
 var haunting_defeat: bool = false
 var empty_ark_defeat: bool = false
+var phase1_breach_defeat: String = "" # "", "rad_dog", "maniac"
 var child_cured: bool = false
 var marrow_donor_name: String = ""
 var defeat_reason: String = ""
@@ -67,6 +68,7 @@ func reset_run() -> void:
 	haunting_pacified = false
 	haunting_defeat = false
 	empty_ark_defeat = false
+	phase1_breach_defeat = ""
 	child_cured = false
 	marrow_donor_name = ""
 	defeat_reason = ""
@@ -253,6 +255,22 @@ func log_entry(text: String) -> void:
 
 
 func evaluate_defeat() -> Dictionary:
+	if phase1_breach_defeat == "rad_dog":
+		return {
+			"kind": "radiation",
+			"title": "VAGÃO INVADIDO POR FERA RADIOATIVA",
+			"subtitle": "AS PORTAS NÃO FORAM FECHADAS A TEMPO — CABINE COMPROMETIDA",
+			"color": Color(0.58, 0.98, 0.28),
+			"summary": "O cachorro radioativo atravessou a porta aberta do vagão antes que você conseguisse selar as travas. Em segundos, o ataque e a contaminação letal encerraram a viagem nos trilhos."
+		}
+	if phase1_breach_defeat == "maniac":
+		return {
+			"kind": "mutiny",
+			"title": "INVASÃO FATAL — O MANÍACO ENTROU",
+			"subtitle": "CABINE TOMADA À FORÇA NOS TRILHOS — OPERADOR ABATIDO",
+			"color": Color(0.98, 0.26, 0.22),
+			"summary": "O maníaco armado forçou entrada pelas portas abertas antes do fechamento. Com o controle da cabine perdido, o vagão blindado seguiu desgovernado pelos túneis e nunca chegou à Arca #04."
+		}
 	if empty_ark_defeat:
 		return {
 			"kind": "empty",

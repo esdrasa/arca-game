@@ -12,7 +12,9 @@ const STATION_BG_PATHS: Array[String] = [
 	"res://assets/textures/stations/station_tunnel_industrial.jpg",
 	"res://assets/textures/stations/station_bunker_corridor.jpg"
 ]
-const RAIDER_TEX_PATH: String = "res://assets/textures/chars/char_raider_invader.png"
+const MANIAC_TEX_PATH: String = "res://assets/textures/chars/threat_maniac.png"
+const RAD_DOG_TEX_PATH: String = "res://assets/textures/chars/threat_rad_dog.png"
+const RAD_RAT_TEX_PATH: String = "res://assets/textures/chars/threat_rad_rat.png"
 
 var resident: ResidentData
 var urgency: float = 0.0
@@ -23,7 +25,9 @@ var _door_right_tex: Texture2D
 var _steel_tex: Texture2D
 var _hazard_tex: Texture2D
 var _vu_geiger_tex: Texture2D
-var _raider_tex: Texture2D
+var _maniac_tex: Texture2D
+var _rad_dog_tex: Texture2D
+var _rad_rat_tex: Texture2D
 var _led_red_on: Texture2D
 var _led_amber_on: Texture2D
 var _current_bg_idx: int = 0
@@ -95,8 +99,12 @@ func _load_textures() -> void:
 	_vu_geiger_tex = SkeuoUI.tex("tex_vu_geiger_face.png")
 	_led_red_on = SkeuoUI.tex("led_red_on.png")
 	_led_amber_on = SkeuoUI.tex("led_amber_on.png")
-	if ResourceLoader.exists(RAIDER_TEX_PATH):
-		_raider_tex = load(RAIDER_TEX_PATH) as Texture2D
+	if ResourceLoader.exists(MANIAC_TEX_PATH):
+		_maniac_tex = load(MANIAC_TEX_PATH) as Texture2D
+	if ResourceLoader.exists(RAD_DOG_TEX_PATH):
+		_rad_dog_tex = load(RAD_DOG_TEX_PATH) as Texture2D
+	if ResourceLoader.exists(RAD_RAT_TEX_PATH):
+		_rad_rat_tex = load(RAD_RAT_TEX_PATH) as Texture2D
 
 
 func _build_layered_viewport() -> void:
@@ -207,8 +215,10 @@ func start_rush_threat(kind: String) -> void:
 	_rush_progress = 0.0
 	_rush_active = true
 	_rush_blocked = false
-	if kind == "invader":
-		_rush_alert_lbl.text = "⚠ INVASOR CORRENDO PARA A PORTA! APERTE [ESPAÇO] OU FECHE!"
+	if _char_rig != null:
+		_char_rig.visible = false
+	if kind == "maniac":
+		_rush_alert_lbl.text = "⚠ MANÍACO ARMADO FORÇANDO ENTRADA! FECHE A PORTA [ESPAÇO]!"
 	elif kind == "rad_dog":
 		_rush_alert_lbl.text = "☢ CACHORRO RADIOATIVO ATACANDO! FECHE A PORTA [ESPAÇO]!"
 	else:
@@ -439,13 +449,19 @@ func _update_character_and_camera() -> void:
 		_char_rig.silhouette_mix = sil
 		_char_rig.light_flicker = flick
 
-	# Zoom cinematográfico suave diretamente nos olhos, rosto e pescoço do personagem PS2!
-	var cam_scale: float = lerpf(1.0, 2.25, _inspect_zoom)
+	# Zoom cinematográfico nítido no rosto, olhos, pescoço e gola (estilo Quarantine Zone!)
+	var cam_scale: float = lerpf(1.0, 2.70, _inspect_zoom)
 	var is_pair: bool = (resident != null and resident.is_pair)
-	var focus_pt := Vector2(w * (0.43 if is_pair else 0.50), h * 0.30)
-	var target_pos: Vector2 = Vector2(w * 0.50, h * 0.50) - focus_pt * cam_scale
+	var focus_pt := Vector2(w * (0.42 if is_pair else 0.50), h * 0.25)
+	var target_pos: Vector2 = Vector2(w * 0.50, h * 0.52) - focus_pt * cam_scale
 	_world_container.scale = Vector2(cam_scale, cam_scale)
 	_world_container.position = Vector2.ZERO.lerp(target_pos, _inspect_zoom)
+
+	# Reduz dithering durante o Zoom de Rosto para deixar sardas, olhos, fios e sintomas 100% nítidos!
+	if _vp_container != null and _vp_container.material is ShaderMaterial:
+		var sm := _vp_container.material as ShaderMaterial
+		sm.set_shader_parameter("pixel_scale", lerpf(1.75, 1.0, _inspect_zoom))
+		sm.set_shader_parameter("dither_strength", lerpf(0.068, 0.022, _inspect_zoom))
 
 
 func _draw_station_background() -> void:
@@ -500,48 +516,47 @@ func _draw_station_background() -> void:
 
 func _draw_rush_entity(c: Control, w: float, h: float) -> void:
 	var p: float = _rush_progress
-	var cx: float = w * 0.5 + sin(_time * 24.0) * 10.0 * p
-	if _rush_kind == "invader":
-		var sc: float = lerpf(0.26, 1.18, p)
-		var feet_y: float = lerpf(h * 0.58, h * 1.12, p)
-		var bob: float = absf(sin(_time * 18.0)) * -12.0 * sc
-		if _raider_tex != null:
-			var rw: float = 240.0 * sc
-			var rh: float = 368.0 * sc
-			var tint: Color = Color(0.08, 0.08, 0.09).lerp(Color(0.95, 0.85, 0.82), clampf(p * 1.2, 0.0, 1.0))
-			c.draw_texture_rect(_raider_tex, Rect2(cx - rw * 0.5, feet_y - rh + bob, rw, rh), false, tint)
-			# Olhos hostis vermelhos brilhando no escuro!
-			var eye_y: float = feet_y - rh * 0.84 + bob
-			c.draw_circle(Vector2(cx - 8.0 * sc, eye_y), 3.2 * sc, Color(1.0, 0.22, 0.14))
-			c.draw_circle(Vector2(cx + 8.0 * sc, eye_y), 3.2 * sc, Color(1.0, 0.22, 0.14))
+	var cx: float = w * 0.5 + sin(_time * 22.0) * 10.0 * p
+	var fog_tint: Color = Color(0.10, 0.11, 0.10).lerp(Color(1.0, 0.94, 0.90), clampf(p * 1.25, 0.0, 1.0))
+
+	if _rush_kind == "maniac":
+		# MANÍACO ARMADO COM FACA INVESTINDO CONTRA A PORTA!
+		var sc: float = lerpf(0.28, 1.28, p)
+		var feet_y: float = lerpf(h * 0.58, h * 1.14, p)
+		var bob: float = absf(sin(_time * 17.0)) * -12.0 * sc
+		var rw: float = 256.0 * sc
+		var rh: float = 370.0 * sc
+		if _maniac_tex != null:
+			c.draw_texture_rect(_maniac_tex, Rect2(cx - rw * 0.5, feet_y - rh + bob, rw, rh), false, fog_tint)
+			var glint: float = 0.4 + 0.6 * sin(_time * 20.0)
+			c.draw_circle(Vector2(cx - 56.0 * sc, feet_y - rh * 0.60 + bob), 10.0 * sc, Color(1.0, 0.96, 0.88, 0.25 * glint))
 		else:
-			c.draw_circle(Vector2(cx, feet_y - 210.0 * sc + bob), 28.0 * sc, Color(0.08, 0.06, 0.06))
-			c.draw_rect(Rect2(cx - 42.0 * sc, feet_y - 182.0 * sc + bob, 84.0 * sc, 110.0 * sc), Color(0.14, 0.08, 0.07))
+			c.draw_rect(Rect2(cx - 42.0 * sc, feet_y - 182.0 * sc + bob, 84.0 * sc, 110.0 * sc), Color(0.22, 0.10, 0.08))
 	elif _rush_kind == "rad_dog":
-		var sc: float = lerpf(0.25, 1.28, p)
-		var gy: float = lerpf(h * 0.62, h * 0.96, p)
-		var leap: float = absf(sin(_time * 16.0)) * -18.0 * sc
-		c.draw_circle(Vector2(cx, gy - 46.0 * sc + leap), 46.0 * sc, Color(0.28, 0.95, 0.24, 0.20))
-		c.draw_rect(Rect2(cx - 52.0 * sc, gy - 68.0 * sc + leap, 104.0 * sc, 36.0 * sc), Color(0.14, 0.16, 0.11))
-		c.draw_circle(Vector2(cx, gy - 66.0 * sc + leap), 26.0 * sc, Color(0.17, 0.19, 0.13))
-		c.draw_colored_polygon(PackedVector2Array([Vector2(cx - 22.0 * sc, gy - 82.0 * sc + leap), Vector2(cx - 10.0 * sc, gy - 82.0 * sc + leap), Vector2(cx - 24.0 * sc, gy - 108.0 * sc + leap)]), Color(0.11, 0.12, 0.09))
-		c.draw_colored_polygon(PackedVector2Array([Vector2(cx + 22.0 * sc, gy - 82.0 * sc + leap), Vector2(cx + 10.0 * sc, gy - 82.0 * sc + leap), Vector2(cx + 24.0 * sc, gy - 108.0 * sc + leap)]), Color(0.11, 0.12, 0.09))
-		c.draw_circle(Vector2(cx - 9.0 * sc, gy - 72.0 * sc + leap), 4.2 * sc, Color(0.48, 1.0, 0.28))
-		c.draw_circle(Vector2(cx + 9.0 * sc, gy - 72.0 * sc + leap), 4.2 * sc, Color(0.48, 1.0, 0.28))
-		c.draw_rect(Rect2(cx - 12.0 * sc, gy - 54.0 * sc + leap, 24.0 * sc, 10.0 * sc), Color(0.84, 0.88, 0.74))
-		c.draw_rect(Rect2(cx - 42.0 * sc, gy - 34.0 * sc, 14.0 * sc, 34.0 * sc), Color(0.12, 0.13, 0.09))
-		c.draw_rect(Rect2(cx + 28.0 * sc, gy - 34.0 * sc, 14.0 * sc, 34.0 * sc), Color(0.12, 0.13, 0.09))
+		# CACHORRO RADIOATIVO PS2 LUNGING DIRETO PARA A PORTA!
+		var sc: float = lerpf(0.24, 1.38, p)
+		var feet_y: float = lerpf(h * 0.62, h * 1.08, p)
+		var leap: float = absf(sin(_time * 16.0)) * -22.0 * sc
+		var dw: float = 276.0 * sc
+		var dh: float = 276.0 * sc
+		c.draw_circle(Vector2(cx, feet_y - dh * 0.45 + leap), dw * 0.42, Color(0.32, 0.98, 0.24, 0.16 * p))
+		if _rad_dog_tex != null:
+			c.draw_texture_rect(_rad_dog_tex, Rect2(cx - dw * 0.5, feet_y - dh + leap, dw, dh), false, fog_tint)
+		else:
+			c.draw_rect(Rect2(cx - 52.0 * sc, feet_y - 68.0 * sc + leap, 104.0 * sc, 36.0 * sc), Color(0.18, 0.22, 0.14))
 	else:
-		var sc: float = lerpf(0.25, 1.30, p)
-		var gy: float = lerpf(h * 0.64, h * 0.97, p)
-		var scurry: float = sin(_time * 24.0) * 10.0 * sc
-		c.draw_circle(Vector2(cx + scurry, gy - 26.0 * sc), 38.0 * sc, Color(0.38, 0.98, 0.26, 0.22))
-		c.draw_circle(Vector2(cx + scurry, gy - 24.0 * sc), 28.0 * sc, Color(0.18, 0.20, 0.14))
-		c.draw_circle(Vector2(cx + scurry - 18.0 * sc, gy - 44.0 * sc), 9.0 * sc, Color(0.28, 0.22, 0.20))
-		c.draw_circle(Vector2(cx + scurry + 18.0 * sc, gy - 44.0 * sc), 9.0 * sc, Color(0.28, 0.22, 0.20))
-		c.draw_circle(Vector2(cx + scurry - 8.0 * sc, gy - 28.0 * sc), 4.0 * sc, Color(0.55, 1.0, 0.30))
-		c.draw_circle(Vector2(cx + scurry + 8.0 * sc, gy - 28.0 * sc), 4.0 * sc, Color(0.55, 1.0, 0.30))
-		c.draw_line(Vector2(cx + scurry + 24.0 * sc, gy - 14.0 * sc), Vector2(cx + scurry + 68.0 * sc, gy - 24.0 * sc + sin(_time * 20.0) * 8.0), Color(0.46, 0.32, 0.30), 5.0 * sc)
+		# RATO RADIOATIVO GIGANTE PS2 CORRENDO RENTE AO CHÃO!
+		var sc: float = lerpf(0.22, 1.24, p)
+		var feet_y: float = lerpf(h * 0.66, h * 1.05, p)
+		var scurry_x: float = sin(_time * 26.0) * 14.0 * sc
+		var scurry_y: float = absf(sin(_time * 22.0)) * -10.0 * sc
+		var rw: float = 232.0 * sc
+		var rh: float = 232.0 * sc
+		c.draw_circle(Vector2(cx + scurry_x, feet_y - rh * 0.42 + scurry_y), rw * 0.36, Color(0.45, 0.98, 0.26, 0.16 * p))
+		if _rad_rat_tex != null:
+			c.draw_texture_rect(_rad_rat_tex, Rect2(cx + scurry_x - rw * 0.5, feet_y - rh + scurry_y, rw, rh), false, fog_tint)
+		else:
+			c.draw_circle(Vector2(cx + scurry_x, feet_y - 24.0 * sc), 28.0 * sc, Color(0.20, 0.24, 0.16))
 
 
 func _draw_wagon_door_and_frame() -> void:

@@ -18,25 +18,32 @@ static func create_station_stops() -> Array[Dictionary]:
 	var stops: Array[Dictionary] = []
 	var p_idx: int = 0
 
+	# Garante pelo menos 1 Maníaco e 1 Cachorro Radioativo nas primeiras 10 estações!
+	var forced_maniac_st: int = rng.randi_range(2, 5)
+	var forced_dog_st: int = rng.randi_range(6, 9)
+
 	for st in range(RUN_QUEUE_SIZE):
 		var stop: Dictionary = {
 			"station_num": st + 1,
 			"people": [],
-			"rush_threat": "" # "", "invader", "rad_dog", "rad_rat"
+			"rush_threat": "" # "", "maniac", "rad_dog", "rad_rat"
 		}
 
-		# Em ~18% das estações (a partir da estação 3), risco de invasor ou animal radioativo!
-		if st >= 2 and rng.randf() < 0.20:
+		if st == forced_maniac_st:
+			stop["rush_threat"] = "maniac"
+		elif st == forced_dog_st:
+			stop["rush_threat"] = "rad_dog"
+		elif st >= 2 and rng.randf() < 0.20:
 			var roll: float = rng.randf()
-			if roll < 0.48:
-				stop["rush_threat"] = "invader"
-			elif roll < 0.76:
+			if roll < 0.44:
+				stop["rush_threat"] = "maniac"
+			elif roll < 0.80:
 				stop["rush_threat"] = "rad_dog"
 			else:
 				stop["rush_threat"] = "rad_rat"
 
 		# 1 ou 2 civis normais esperando nesta estação (para o jogador decidir se aceita mais de um!)
-		var count: int = 2 if (rng.randf() < 0.36 and p_idx + 1 < all_people.size()) else 1
+		var count: int = 2 if (rng.randf() < 0.34 and p_idx + 1 < all_people.size()) else 1
 		for k in range(count):
 			if p_idx < all_people.size():
 				(stop["people"] as Array).append(all_people[p_idx])
@@ -60,11 +67,49 @@ static func create_mvp_candidates() -> Array[ResidentData]:
 	for pr: ResidentData in procedural:
 		pool.append(pr)
 
-	_shuffle_array(pool, rng)
+	# Separa o Pai & Criança doente (marcos_sofia) e personagens icônicos para GARANTIR
+	# que apareçam logo nas primeiras estações antes das 8 vagas lotarem!
+	var family_res: ResidentData = null
+	var priority_ids: Array[String] = ["helena", "clara", "thiago", "daniel", "artur", "jonas", "klara", "beatriz", "irma_ester", "prof_antonio", "seu_osorio"]
+	var priority_pool: Array[ResidentData] = []
+	var rest_pool: Array[ResidentData] = []
+	for r: ResidentData in pool:
+		if r.id == "marcos_sofia":
+			family_res = r
+		elif priority_ids.has(r.id):
+			priority_pool.append(r)
+		else:
+			rest_pool.append(r)
+
+	_shuffle_array(priority_pool, rng)
+	_shuffle_array(rest_pool, rng)
+
+	# Monta fila balanceada: mistura icônicos + civis variados nos primeiros 16 slots,
+	# e insere Pai & Criança doente garantido entre as posições 2 e 6!
+	var early_slice: Array[ResidentData] = []
+	for i in range(mini(7, priority_pool.size())):
+		early_slice.append(priority_pool[i])
+	for i in range(mini(8, rest_pool.size())):
+		early_slice.append(rest_pool[i])
+	_shuffle_array(early_slice, rng)
+
+	if family_res != null:
+		var fam_pos: int = rng.randi_range(2, mini(5, early_slice.size()))
+		early_slice.insert(fam_pos, family_res)
+
+	var tail_slice: Array[ResidentData] = []
+	for i in range(7, priority_pool.size()):
+		tail_slice.append(priority_pool[i])
+	for i in range(8, rest_pool.size()):
+		tail_slice.append(rest_pool[i])
+	_shuffle_array(tail_slice, rng)
 
 	var queue: Array[ResidentData] = []
-	for i in range(mini(48, pool.size())):
-		queue.append(pool[i])
+	for r: ResidentData in early_slice:
+		queue.append(r)
+	for r: ResidentData in tail_slice:
+		if queue.size() < 48:
+			queue.append(r)
 
 	_inject_random_threats(queue, rng)
 	_assign_visual_signs(queue, rng)
@@ -447,7 +492,22 @@ static func _build_extra_station_survivors(rng: RandomNumberGenerator) -> Array[
 			"Tenho senhas de depósitos de emergência (+16 Suprimentos) e sei negociar entre facções!",
 			"Sei quem ordenou os primeiros lançamentos não coordenados. Vale a pena me ouvir lá dentro.",
 			"DOSSIÊ: Alto escalão diplomático. Traz +16 Suprimentos, mas histórico político controverso.", "cafeteria",
-			Color(0.84, 0.68, 0.56), Color(0.42, 0.42, 0.44), Color(0.20, 0.22, 0.30), Color(0.86, 0.32, 0.28), true, false, false]
+			Color(0.84, 0.68, 0.56), Color(0.42, 0.42, 0.44), Color(0.20, 0.22, 0.30), Color(0.86, 0.32, 0.28), true, false, false],
+		["irma_ester", "Irmã Ester", 56, "Conselheira Religiosa", "artist", "Independente", "VÁLIDO", 0.2,
+			"Nos momentos de terror absoluto, fé e calma salvam mais mentes do que fuzis.",
+			"Abriguei feridos na capela subterrânea até as paredes racharem. Só quero cuidar dos vivos.",
+			"DOSSIÊ: Líder espiritual de grande respeito comunitário. Forte efeito calmante na Arca.", "cafeteria",
+			Color(0.80, 0.66, 0.56), Color(0.56, 0.56, 0.58), Color(0.12, 0.12, 0.14), Color(0.86, 0.88, 0.90), false, false, false],
+		["prof_antonio", "Prof. Antônio Vasques", 62, "Físico Teórico", "nuclear_scientist", "Tecnocratas", "VÁLIDO", 0.3,
+			"Trouxe os diagramas originais de resfriamento do Reator #04 nesta pasta. Sem eles vocês operam no escuro.",
+			"Lecionei para metade dos engenheiros da usina. Posso evitar um colapso térmico lá embaixo.",
+			"DOSSIÊ: Catedrático de física nuclear e termodinâmica. Sem antecedentes políticos.", "lab",
+			Color(0.82, 0.66, 0.54), Color(0.68, 0.68, 0.70), Color(0.44, 0.32, 0.22), Color(0.64, 0.20, 0.22), true, false, false],
+		["seu_osorio", "Seu Osório", 66, "Veterano de Manutenção", "engineer", "Povo Livre", "SELO VENCIDO", 0.4,
+			"Estou velho, mas construí metade dessas válvulas e geradores com estas mãos!",
+			"Meu passe venceu quando me aposentei mês passado... mas ainda sei consertar bomba d'água de olho fechado.",
+			"DOSSIÊ: Ex-supervisor de manutenção dos túneis. Conhecimento prático raro.", "reactor",
+			Color(0.78, 0.60, 0.48), Color(0.66, 0.66, 0.68), Color(0.48, 0.40, 0.26), Color(0.32, 0.46, 0.34), false, false, false]
 	]
 
 	var out: Array[ResidentData] = []

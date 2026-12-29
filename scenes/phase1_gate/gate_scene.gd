@@ -415,15 +415,23 @@ func _load_current_stop() -> void:
 
 
 func _schedule_rush_threat(threat: String) -> void:
-	await get_tree().create_timer(1.15).timeout
+	await get_tree().create_timer(1.05).timeout
 	if _phase_finished or _transition_lock:
 		return
 	_cancel_active_task()
 	_rush_active = true
 	_rush_kind = threat
 	_rush_elapsed = 0.0
-	_rush_duration = 2.25 if threat == "invader" else (2.05 if threat == "rad_dog" else 1.85)
+	_rush_duration = 2.65 if threat == "maniac" else (2.55 if threat == "rad_dog" else 2.25)
 	_portrait.start_rush_threat(threat)
+	if threat == "maniac":
+		_quote_label.text = "[color=#ff4d4d]⚠ MANÍACO ARMADO NA PLATAFORMA:[/color]\n\"VOCÊ NÃO VAI ME DEIXAR AQUI! EU VOU ENTRAR NESSE TREM À FORÇA!!\""
+		_terminal_label.text = "[color=#ff595e]> ALERTA CRÍTICO: INDIVÍDUO ARMADO INVESTINDO CONTRA A PORTA!\n> FECHE AS PORTAS IMEDIATAMENTE [ESPAÇO] OU MORRA![/color]"
+	elif threat == "rad_dog":
+		_quote_label.text = "[color=#a7f432]☢ ALERTA BIOLÓGICO NA ESTAÇÃO:[/color]\n\"*ROSNADO GUTURAL* — Um cachorro radioativo está correndo para dentro do vagão!\""
+		_terminal_label.text = "[color=#ff595e]> ALERTA FATAL: FERA RADIOATIVA AVANÇANDO!\n> SE ENTRAR NO VAGÃO É FIM DE JOGO — APERTE [ESPAÇO] AGORA![/color]"
+	else:
+		_terminal_label.text = "[color=#ffd166]> ALERTA: RATO RADIOATIVO CORRENDO PELA PLATAFORMA! FECHE A PORTA [ESPAÇO]![/color]"
 	_btn_reject.text = "⚠ FECHAR PORTA!\n(ESPAÇO)"
 	_refresh_tool_buttons()
 
@@ -434,8 +442,13 @@ func _on_block_rush() -> void:
 	_rush_active = false
 	_transition_lock = true
 	_portrait.block_rush_threat()
-	_terminal_label.text = "[color=#55ff7a]> REFLEXO RÁPIDO! Você fechou as French Doors a tempo e impediu a invasão!\n> O vagão avança para a próxima estação...[/color]"
-	await get_tree().create_timer(0.85).timeout
+	if _rush_kind == "maniac":
+		_terminal_label.text = "[color=#55ff7a]> REFLEXO RÁPIDO! Você bateu as French Doors na cara do maníaco armado!\n> O vagão escapa para a próxima estação...[/color]"
+	elif _rush_kind == "rad_dog":
+		_terminal_label.text = "[color=#55ff7a]> POR UM TRIZ! As portas selaram antes de o cachorro radioativo pular para dentro!\n> O vagão avança pelos trilhos...[/color]"
+	else:
+		_terminal_label.text = "[color=#55ff7a]> REFLEXO RÁPIDO! Você fechou as French Doors e bloqueou o animal radioativo!\n> O vagão avança para a próxima estação...[/color]"
+	await get_tree().create_timer(0.90).timeout
 	_portrait.clear_rush_threat()
 	_btn_reject.text = "BARRAR /\nFECHAR PORTA"
 	_rail_view.animate_reject_and_advance(_stop_idx + 1)
@@ -448,18 +461,27 @@ func _on_block_rush() -> void:
 func _on_rush_breached() -> void:
 	_rush_active = false
 	_transition_lock = true
-	_portrait.trigger_blast_flash(0.9)
+	_portrait.trigger_blast_flash(1.0)
 	AudioManager.play_distant_explosion()
-	if _rush_kind == "invader":
-		GameState.apply_delta(0, -14, -12, -10, 0)
-		_geiger_charges = maxi(_geiger_charges - 1, 0)
-		_terminal_label.text = "[color=#ff595e]> INVASOR ENTROU NO VAGÃO! Roubou -14 Suprimentos, -12 Moral e 1 bateria do Geiger antes de fugir![/color]"
-	elif _rush_kind == "rad_dog":
-		GameState.apply_delta(0, -10, -10, 0, 18)
-		_terminal_label.text = "[color=#a7f432]> CACHORRO RADIOATIVO INVADIU! +18% Contaminação interna e -10 Suprimentos![/color]"
-	else:
-		GameState.apply_delta(0, -8, -6, 0, 15)
-		_terminal_label.text = "[color=#a7f432]> RATO RADIOATIVO ESCAPOU PARA DENTRO DO VAGÃO! +15% Contaminação e -8 Suprimentos![/color]"
+
+	# CACHORRO RADIOATIVO ou MANÍACO entrando no vagão aberto = FIM DE JOGO REAL (porta NÃO fecha!)
+	if _rush_kind == "rad_dog" or _rush_kind == "maniac":
+		_phase_finished = true
+		GameState.phase1_breach_defeat = _rush_kind
+		if _rush_kind == "rad_dog":
+			GameState.defeat_reason = "O cachorro radioativo invadiu o vagão aberto."
+			_terminal_label.text = "[color=#ff3b30]> ☠ FIM DE JOGO: O CACHORRO RADIOATIVO INVADIU O VAGÃO ABERTO!\n> PERDA TOTAL DA CABINE...[/color]"
+		else:
+			GameState.defeat_reason = "O maníaco armado forçou entrada no vagão."
+			_terminal_label.text = "[color=#ff3b30]> ☠ FIM DE JOGO: O MANÍACO ARMADO FORÇOU ENTRADA NO VAGÃO!\n> OPERADOR ABATIDO...[/color]"
+		_refresh_tool_buttons()
+		await get_tree().create_timer(1.35).timeout
+		get_tree().change_scene_to_file("res://scenes/phase3_ending/defeat_scene.tscn")
+		return
+
+	# Rato radioativo causa dano e contaminação, mas não encerra instantaneamente a partida
+	GameState.apply_delta(0, -10, -8, 0, 18)
+	_terminal_label.text = "[color=#a7f432]> RATO RADIOATIVO ESCAPOU PARA DENTRO DO VAGÃO! +18% Contaminação e -10 Suprimentos![/color]"
 	_refresh_battery_ui()
 	await get_tree().create_timer(1.2).timeout
 	_portrait.clear_rush_threat()
