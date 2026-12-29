@@ -32,6 +32,7 @@ var last_deceased_name: String = ""
 var haunting_active: bool = false
 var haunting_pacified: bool = false
 var haunting_defeat: bool = false
+var empty_ark_defeat: bool = false
 var defeat_reason: String = ""
 
 var _rng := RandomNumberGenerator.new()
@@ -62,6 +63,7 @@ func reset_run() -> void:
 	haunting_active = false
 	haunting_pacified = false
 	haunting_defeat = false
+	empty_ark_defeat = false
 	defeat_reason = ""
 	EventBus.resources_changed.emit()
 
@@ -240,6 +242,14 @@ func log_entry(text: String) -> void:
 
 
 func evaluate_defeat() -> Dictionary:
+	if empty_ark_defeat:
+		return {
+			"kind": "empty",
+			"title": "ARCA SELADA VAZIA",
+			"subtitle": "ZERO SOBREVIVENTES EMBARCADOS ANTES DO IMPACTO",
+			"color": Color(0.95, 0.42, 0.28),
+			"summary": "O vagão blindado atravessou os 12 portões sem aceitar ninguém. A Arca #04 foi selada perfeitamente intacta — mas sem uma única alma para reconstruir o mundo."
+		}
 	if haunting_defeat:
 		return {
 			"kind": "haunting",

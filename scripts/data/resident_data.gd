@@ -18,7 +18,12 @@ extends Resource
 @export var bribe_supplies: int = 0
 @export var preferred_room: String = "cafeteria" # lab, medbay, reactor, cafeteria
 @export var portrait_path: String = ""
-@export var is_pair: bool = false # Ex.: Pai carregando a filha doente
+@export var is_pair: bool = false # Ex.: Pai carregando a criança doente
+# Sinais visuais inspecionáveis no corpo/rosto (estilo Quarantine Zone):
+# Contaminação: "red_eyes", "green_tint", "neck_rash", "mouth_bleed", "tremor"
+# Espião/Infiltrado: "shifty_eyes", "hidden_wire", "cold_sweat", "concealed_device"
+# Benignos (falsos positivos): "freckles", "minor_bruise", "tired_eyes", "minor_nosebleed"
+@export var visual_signs: Array[String] = []
 
 # Aparência pixel-art modular (usada nos personagens dentro da Arca e fallback de retrato)
 @export var skin_color: Color = Color(0.84, 0.69, 0.58)

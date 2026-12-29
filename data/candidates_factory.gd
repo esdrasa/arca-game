@@ -43,7 +43,38 @@ static func create_mvp_candidates() -> Array[ResidentData]:
 
 	# Aleatoriza ameaças ocultas nesta rodada (1–2 espiões + 1–2 contaminados imprevisíveis!)
 	_inject_random_threats(queue, rng)
+	# Gera sintomas visuais coerentes + falsos positivos benignos estilo Quarantine Zone!
+	_assign_visual_signs(queue, rng)
 	return queue
+
+
+static func _assign_visual_signs(queue: Array[ResidentData], rng: RandomNumberGenerator) -> void:
+	var rad_signs: Array[String] = ["red_eyes", "green_tint", "neck_rash", "mouth_bleed", "tremor"]
+	var spy_signs: Array[String] = ["shifty_eyes", "hidden_wire", "cold_sweat", "concealed_device"]
+	var benign_signs: Array[String] = ["freckles", "minor_bruise", "tired_eyes", "minor_nosebleed"]
+
+	for r: ResidentData in queue:
+		r.visual_signs.clear()
+		if r.has_trait("contaminated"):
+			# 2 sintomas visuais claros/sutis de radiação (para o jogador desconfiar no zoom!)
+			var s1: String = rad_signs[rng.randi_range(0, rad_signs.size() - 1)]
+			r.visual_signs.append(s1)
+			var s2: String = rad_signs[rng.randi_range(0, rad_signs.size() - 1)]
+			if s2 != s1:
+				r.visual_signs.append(s2)
+		elif r.has_trait("spy"):
+			# 2 pistas comportamentais/físicas sutis de infiltrado
+			var p1: String = spy_signs[rng.randi_range(0, spy_signs.size() - 1)]
+			r.visual_signs.append(p1)
+			var p2: String = spy_signs[rng.randi_range(0, spy_signs.size() - 1)]
+			if p2 != p1:
+				r.visual_signs.append(p2)
+		elif r.has_trait("terminal_illness"):
+			r.visual_signs.append("tired_eyes")
+		else:
+			# 45% dos inocentes têm 1 sinal benigno (falso positivo para gerar dúvida real!)
+			if rng.randf() < 0.45:
+				r.visual_signs.append(benign_signs[rng.randi_range(0, benign_signs.size() - 1)])
 
 
 static func _inject_random_threats(queue: Array[ResidentData], rng: RandomNumberGenerator) -> void:

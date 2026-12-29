@@ -41,6 +41,7 @@ var _doc_label: RichTextLabel
 var _battery_label: Label
 var _terminal_label: RichTextLabel
 var _progress_bar: ProgressBar
+var _btn_inspect: Button
 var _btn_geiger: Button
 var _btn_dossier: Button
 var _btn_interrogate: Button
@@ -48,6 +49,8 @@ var _btn_approve: Button
 var _btn_reject: Button
 var _end_overlay: ColorRect
 var _end_summary: Label
+var _btn_end_continue: Button
+var _inspect_active: bool = false
 
 
 func _ready() -> void:
@@ -150,6 +153,7 @@ func _process_active_task(delta: float) -> void:
 			_interrogated = true
 			_active_task = ""
 			_progress_bar.visible = false
+			_portrait.set_talking(false)
 			_refresh_tool_buttons()
 
 
@@ -233,15 +237,19 @@ func _build_ui() -> void:
 	_battery_label = _make_label(Vector2(724, 248), Vector2(522, 22), 14, Color(0.55, 0.94, 0.58))
 	add_child(_battery_label)
 
-	_btn_geiger = _make_button("GEIGER (-25%)", Vector2(724, 274), Vector2(166, 44), Color(0.18, 0.30, 0.20), 14)
+	_btn_inspect = _make_button("🔍 ROSTO", Vector2(724, 274), Vector2(124, 44), Color(0.16, 0.30, 0.34), 13)
+	_btn_inspect.pressed.connect(_on_inspect_pressed)
+	add_child(_btn_inspect)
+
+	_btn_geiger = _make_button("GEIGER (-25%)", Vector2(854, 274), Vector2(128, 44), Color(0.18, 0.30, 0.20), 13)
 	_btn_geiger.pressed.connect(_on_geiger_pressed)
 	add_child(_btn_geiger)
 
-	_btn_dossier = _make_button("DOSSIÊ (2.6s)", Vector2(902, 274), Vector2(166, 44), Color(0.18, 0.24, 0.34), 14)
+	_btn_dossier = _make_button("DOSSIÊ (2.6s)", Vector2(988, 274), Vector2(126, 44), Color(0.18, 0.24, 0.34), 13)
 	_btn_dossier.pressed.connect(_on_dossier_pressed)
 	add_child(_btn_dossier)
 
-	_btn_interrogate = _make_button("PERGUNTAR (1.6s)", Vector2(1080, 274), Vector2(166, 44), Color(0.36, 0.24, 0.16), 13)
+	_btn_interrogate = _make_button("PERGUNTAR", Vector2(1120, 274), Vector2(126, 44), Color(0.36, 0.24, 0.16), 13)
 	_btn_interrogate.pressed.connect(_on_interrogate_pressed)
 	add_child(_btn_interrogate)
 
@@ -296,9 +304,9 @@ func _build_ui() -> void:
 	_end_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_end_overlay.add_child(_end_summary)
 
-	var btn_enter := _make_button("SELAR ESCOTILHA -> ENTRAR NA ARCA #04 (FASE 2)", Vector2(310, 524), Vector2(660, 74), Color(0.22, 0.42, 0.28), 20)
-	btn_enter.pressed.connect(_on_enter_ark_pressed)
-	_end_overlay.add_child(btn_enter)
+	_btn_end_continue = _make_button("SELAR ESCOTILHA -> ENTRAR NA ARCA #04 (FASE 2)", Vector2(310, 524), Vector2(660, 74), Color(0.22, 0.42, 0.28), 20)
+	_btn_end_continue.pressed.connect(_on_enter_ark_pressed)
+	_end_overlay.add_child(_btn_end_continue)
 
 
 func _load_current_candidate() -> void:
@@ -313,6 +321,7 @@ func _load_current_candidate() -> void:
 	_geiger_checked = false
 	_dossier_checked = false
 	_interrogated = false
+	_inspect_active = false
 	_active_task = ""
 	_transition_lock = false
 	_progress_bar.visible = false
@@ -335,7 +344,7 @@ func _load_current_candidate() -> void:
 		"PASSAPORTE: [color=%s]%s[/color]%s" % [doc_color, r.doc_status, extra_txt]
 	)
 
-	_terminal_label.text = "[color=#76b87f]> CARRINHO PARADO NO PORTÃO G%02d.\n> Verifique antes de embarcar — mas cuidado com o relógio e a bateria![/color]" % (_index + 1)
+	_terminal_label.text = "[color=#76b87f]> CARRINHO PARADO NO PORTÃO G%02d.\n> DICA: Use [🔍 ROSTO] (grátis) para checar olhos, pescoço, suor e gola antes de gastar bateria do Geiger![/color]" % (_index + 1)
 	_refresh_battery_ui()
 	_refresh_tool_buttons()
 	_update_top_bar(clampf(1.0 - (_time_left / GATE_TIME_SECONDS), 0.0, 1.0))
@@ -357,12 +366,14 @@ func _refresh_battery_ui() -> void:
 
 func _refresh_tool_buttons() -> void:
 	var busy: bool = _active_task != "" or _transition_lock or _phase_finished
+	_btn_inspect.disabled = _transition_lock or _phase_finished
+	_btn_inspect.text = "🔍 SAIR ZOOM" if _inspect_active else "🔍 ROSTO"
 	_btn_geiger.disabled = busy or _geiger_checked or _geiger_charges <= 0
-	_btn_geiger.text = "SEM BATERIA" if _geiger_charges <= 0 else ("GEIGER OK" if _geiger_checked else "GEIGER (-25%)")
+	_btn_geiger.text = "SEM BAT." if _geiger_charges <= 0 else ("GEIGER OK" if _geiger_checked else "GEIGER (-25%)")
 	_btn_dossier.disabled = busy or _dossier_checked
 	_btn_dossier.text = "DOSSIÊ OK" if _dossier_checked else "DOSSIÊ (2.6s)"
 	_btn_interrogate.disabled = busy or _interrogated
-	_btn_interrogate.text = "INTERROGADO" if _interrogated else "PERGUNTAR (1.6s)"
+	_btn_interrogate.text = "PERG. OK" if _interrogated else "PERGUNTAR"
 
 
 func _update_top_bar(urgency: float) -> void:
@@ -412,12 +423,22 @@ func _on_dossier_pressed() -> void:
 	_refresh_tool_buttons()
 
 
+func _on_inspect_pressed() -> void:
+	if _phase_finished or _transition_lock:
+		return
+	_inspect_active = not _inspect_active
+	AudioManager.play_click()
+	_portrait.set_inspect_zoom(_inspect_active)
+	_refresh_tool_buttons()
+
+
 func _on_interrogate_pressed() -> void:
 	if _phase_finished or _transition_lock or _interrogated or _active_task != "":
 		return
 	_active_task = "interrogate"
 	_task_elapsed = 0.0
 	_task_tick_accum = 0.0
+	_portrait.set_talking(true)
 	AudioManager.play_click()
 	_refresh_tool_buttons()
 
@@ -483,9 +504,17 @@ func _finish_gate_phase(headline: String) -> void:
 	_portrait.close_doors()
 	_rail_view.animate_final_dash_into_ark()
 	AudioManager.play_distant_explosion()
-	if GameState.approved_residents.is_empty():
-		GameState.approve_resident(_candidates[0])
 	await get_tree().create_timer(0.85).timeout
+
+	# Corrige bug: se o jogador não deixou NINGUÉM embarcar, é DERROTA REAL (Arca Vazia)!
+	if GameState.approved_residents.is_empty():
+		GameState.empty_ark_defeat = true
+		GameState.defeat_reason = "Nenhum sobrevivente embarcou no vagão antes do impacto."
+		_end_summary.text = "VAGÃO VAZIO! VOCÊ NÃO DEIXOU NINGUÉM EMBARCAR!\n\nA Arca #04 foi selada sem nenhum sobrevivente.\nSem ninguém para operar os sistemas, a missão falhou."
+		_btn_end_continue.text = "VER RELATÓRIO DE DERROTA"
+		_end_overlay.visible = true
+		return
+
 	var names: Array[String] = []
 	for r: ResidentData in GameState.approved_residents:
 		names.append("• %s — %s" % [r.display_name, r.profession])
@@ -498,12 +527,16 @@ func _finish_gate_phase(headline: String) -> void:
 		"\n".join(names),
 		extra_guilt
 	]
+	_btn_end_continue.text = "SELAR ESCOTILHA -> ENTRAR NA ARCA #04 (FASE 2)"
 	_end_overlay.visible = true
 
 
 func _on_enter_ark_pressed() -> void:
 	AudioManager.play_click()
-	get_tree().change_scene_to_file("res://scenes/phase2_ark/ark_scene.tscn")
+	if GameState.approved_residents.is_empty():
+		get_tree().change_scene_to_file("res://scenes/phase3_ending/defeat_scene.tscn")
+	else:
+		get_tree().change_scene_to_file("res://scenes/phase2_ark/ark_scene.tscn")
 
 
 func _make_panel(pos: Vector2, sz: Vector2, fill: Color, border: Color) -> Panel:
