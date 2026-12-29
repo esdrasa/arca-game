@@ -66,6 +66,8 @@ func _spawn_exiting_survivors() -> void:
 	var count: int = GameState.approved_residents.size()
 	for i in range(count):
 		var r: ResidentData = GameState.approved_residents[i]
+		if not r.alive:
+			continue
 		var actor := ResidentActor.new()
 		actor.script_controlled = true
 		actor.visible = false

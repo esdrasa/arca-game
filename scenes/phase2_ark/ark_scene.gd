@@ -335,23 +335,34 @@ func _apply_event_resolution(opt: Dictionary) -> void:
 		if fam != null:
 			fam.daughter_comforted = true
 
-	# Efeitos passivos por ciclo
-	if GameState.has_profession("artist"):
-		GameState.apply_delta(0, 0, 4, 0, 0)
-	if GameState.has_active_trait("contaminated"):
-		GameState.apply_delta(0, 0, -2, 0, 6)
-	if GameState.has_active_trait("future_despot"):
-		GameState.despot_influence += 1
+	if bool(opt.get("pacifies_haunting", false)):
+		GameState.haunting_pacified = true
+		GameState.haunting_active = false
 
-	var outcome: String = String(opt.get("outcome", "Decisão aplicada."))
+	if bool(opt.get("haunting_defeat", false)):
+		GameState.haunting_defeat = true
+
+	var death_note: String = ""
+	if bool(opt.get("kills_in_room", false)):
+		var victim := GameState.kill_resident_in_room(_current_event.room_id, _current_event.title)
+		if victim != null:
+			death_note = " [ÓBITO: %s]" % victim.display_name
+
+	# Custo real de sobrevivência do ciclo + rolagem rara da Assombração
+	GameState.apply_cycle_upkeep()
+	GameState.maybe_roll_rare_haunting()
+
+	var outcome: String = String(opt.get("outcome", "Decisão aplicada.")) + death_note
 	GameState.log_entry(outcome)
 
 	for actor: ResidentActor in _actors:
-		if actor.assigned_room == _current_event.room_id:
+		if actor.data != null and not actor.data.alive:
+			actor.force_reaction(ResidentActor.AnimState.DEAD, "✝", 99.0)
+		elif actor.assigned_room == _current_event.room_id:
 			if int(opt.get("delta_morale", 0)) >= 8:
 				actor.force_reaction(ResidentActor.AnimState.ENTERTAIN, "♥", 4.0)
 			elif int(opt.get("delta_morale", 0)) <= -10:
-				actor.force_reaction(ResidentActor.AnimState.PROTEST, "!", 4.0)
+				actor.force_reaction(ResidentActor.AnimState.PANIC, "!", 4.0)
 
 	_cross_section.emergency_room_id = ""
 	_event_panel.visible = false
@@ -361,7 +372,7 @@ func _apply_event_resolution(opt: Dictionary) -> void:
 	_focus_overview()
 
 	if GameState.is_ark_collapsed():
-		_go_to_ending()
+		_go_to_defeat()
 		return
 
 	if GameState.current_cycle >= GameState.TOTAL_CYCLES:
@@ -379,6 +390,10 @@ func _on_next_cycle_pressed() -> void:
 	GameState.current_cycle += 1
 	_refresh_hud()
 	_trigger_cycle_event()
+
+
+func _go_to_defeat() -> void:
+	get_tree().change_scene_to_file("res://scenes/phase3_ending/defeat_scene.tscn")
 
 
 func _go_to_ending() -> void:

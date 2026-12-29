@@ -125,13 +125,18 @@ static func _build_full_pool(rng: RandomNumberGenerator) -> Array[ResidentData]:
 		false, false, false
 	))
 
-	# 4. Pai e Filha com doença terminal
+	# 4. Pai e Criança com doença terminal (varia aleatoriamente entre menina Sofia ou menino Pedro!)
+	var is_girl: bool = rng.randf() < 0.55
+	var pair_name: String = "Marcos & Sofia (7 anos)" if is_girl else "Carlos & Pedro (8 anos)"
+	var pair_prof: String = "Pai e Filha (Doença Terminal)" if is_girl else "Pai e Filho (Doença Terminal)"
+	var child_word: String = "a Sofia" if is_girl else "o Pedro"
+	var child_pron: String = "ela" if is_girl else "ele"
 	list.append(_make(
-		"marcos_sofia", "Marcos & Sofia (7 anos)", 39, "Pai e Filha (Doença Terminal)", "family_terminal",
+		"marcos_sofia", pair_name, 39, pair_prof, "family_terminal",
 		"Independente", "INCOMPLETO", 0.3,
-		"Eu sei que a Sofia tem poucos meses... só não me faça ver minha filha morrer no escuro lá fora. Eu trabalho em dobro!",
-		"Não é contagioso, eu juro! Só deixe ela dormir quentinha e ouvir uma música antes de partir...",
-		"DOSSIÊ: Sofia tem leucemia em estágio terminal (não contagiosa). Puro teste de humanidade.",
+		"Eu sei que %s tem poucos meses... só não me faça ver meu filho partir no escuro lá fora. Eu trabalho em dobro!" % child_word,
+		"Não é contagioso, eu juro! Só deixe %s dormir quentinho e ouvir uma música em paz..." % child_pron,
+		"DOSSIÊ: Criança com doença terminal (não contagiosa). Puro teste de humanidade — dizem que crianças enxergam coisas no escuro que adultos não veem.",
 		["terminal_illness"], 0, "medbay", "res://assets/textures/portraits/portrait_marcos_sofia.jpg", true,
 		Color(0.76, 0.62, 0.52), Color(0.20, 0.16, 0.14), Color(0.34, 0.32, 0.28), Color(0.78, 0.62, 0.50),
 		false, false, false

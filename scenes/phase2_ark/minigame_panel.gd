@@ -204,7 +204,7 @@ func _finish(success: bool, summary: String) -> void:
 # ==============================================================================
 func _setup_wires() -> void:
 	_title_lbl.text = "⚡ DESARME DO REATOR — CORTE DE FIOS"
-	_max_time = 26.0 if _has_specialist else 20.0
+	_max_time = 24.0 if _has_specialist else 16.0
 	_time_left = _max_time
 	_wire_strikes = 0
 
@@ -318,11 +318,12 @@ func _on_wire_cut(idx: int, btn: Button) -> void:
 	else:
 		_wire_strikes += 1
 		AudioManager.play_distant_explosion()
-		if _wire_strikes >= 2:
-			_finish(false, "CURTO-CIRCUITO FATAL! Dois fios errados cortados no reator!")
+		var max_strikes: int = 2 if _has_specialist else 1
+		if _wire_strikes >= max_strikes:
+			_finish(false, "CURTO-CIRCUITO FATAL! Fio errado cortado no núcleo do reator!")
 		else:
-			_time_left = maxf(_time_left - 4.0, 1.0)
-			_status_lbl.text = "⚠ FIO ERRADO! (-4s) — Mais um erro e o módulo explode!"
+			_time_left = maxf(_time_left - 5.0, 1.0)
+			_status_lbl.text = "⚠ FIO ERRADO! (-5s) — Mais um erro e o módulo explode!"
 			_status_lbl.add_theme_color_override("font_color", Color(0.98, 0.32, 0.24))
 
 

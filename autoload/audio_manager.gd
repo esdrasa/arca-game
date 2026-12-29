@@ -1,6 +1,6 @@
 extends Node
 
-## Sintetizador retrô procedural com sons de tensão nuclear, Geiger, terminal e batimento.
+## Sintetizador retrô procedural com sons nucleares, trilhos do carrinho, terror sobrenatural e mini-games.
 
 var _player: AudioStreamPlayer
 var _generator: AudioStreamGenerator
@@ -13,7 +13,7 @@ func _ready() -> void:
 	_player = AudioStreamPlayer.new()
 	_generator = AudioStreamGenerator.new()
 	_generator.mix_rate = _sample_rate
-	_generator.buffer_length = 0.45
+	_generator.buffer_length = 0.50
 	_player.stream = _generator
 	_player.volume_db = -9.0
 	add_child(_player)
@@ -39,12 +39,20 @@ func play_door_slam() -> void:
 	_play_noise_burst(0.18, 0.42, 0.25)
 
 
+func play_rail_move() -> void:
+	_play_sweep(130.0, 195.0, 0.32, 0.26)
+
+
 func play_distant_explosion() -> void:
-	_play_noise_burst(0.36, 0.50, 0.09)
+	_play_noise_burst(0.38, 0.52, 0.08)
 
 
 func play_heartbeat() -> void:
-	_play_sweep(95.0, 48.0, 0.10, 0.42)
+	_play_sweep(95.0, 48.0, 0.10, 0.44)
+
+
+func play_ghost_whisper() -> void:
+	_play_sweep(420.0, 145.0, 0.42, 0.32)
 
 
 func play_geiger(danger_level: float = 0.2) -> void:

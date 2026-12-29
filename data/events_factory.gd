@@ -6,6 +6,11 @@ extends RefCounted
 ## - Dilemas políticos e emocionais profundos (Pai & Filha, Déspota estilo Duna, Senador, etc.)
 
 static func get_event_for_cycle(cycle: int) -> ArkEvent:
+	# EVENTO RARO SOBRENATURAL: se a Assombração despertou (ex.: após uma morte na Arca!)
+	if GameState.haunting_active and not GameState.haunting_pacified and not GameState.triggered_event_ids.has("haunting_manifestation"):
+		if cycle >= 3:
+			return _event_haunting_manifestation()
+
 	# Ciclo 1: Sempre abre com emergência interativa no Reator (Mini-Game KTANE: Corte de Fios!)
 	if cycle == 1:
 		return _event_reactor_surge()
@@ -58,8 +63,9 @@ static func _event_reactor_surge() -> ArkEvent:
 		"outcome": "Reator estabilizado na mão! A Arca inteira respirou aliviada."
 	}
 	ev.minigame_fail = {
-		"delta_power": -20, "delta_supplies": -6, "delta_morale": -12, "delta_politics": -6, "delta_contamination": 14,
-		"outcome": "Curto-circuito no reator! Energia despencou e vazou radiação nos dutos."
+		"delta_power": -28, "delta_supplies": -10, "delta_morale": -22, "delta_politics": -12, "delta_contamination": 22,
+		"kills_in_room": true,
+		"outcome": "EXPLOSÃO NO PAINEL DO REATOR! Um morador não resistiu e a radiação subiu perigosamente."
 	}
 	ev.options = [
 		{
@@ -122,8 +128,9 @@ static func _event_spy_sabotage() -> ArkEvent:
 		"outcome": "Distribuidor sincronizado a tempo e o sabotador foi desmascarado diante da Arca!"
 	}
 	ev.minigame_fail = {
-		"delta_power": -22, "delta_supplies": -8, "delta_morale": -12, "delta_politics": -14, "delta_contamination": 0,
-		"outcome": "Apagão parcial! O sabotador escapou nas sombras minando sua autoridade."
+		"delta_power": -26, "delta_supplies": -12, "delta_morale": -20, "delta_politics": -18, "delta_contamination": 0,
+		"kills_in_room": true,
+		"outcome": "APAGÃO TOTAL NO SETOR! O sabotador eliminou uma testemunha no escuro e escapou!"
 	}
 	ev.options = [
 		{
@@ -182,8 +189,9 @@ static func _event_radiation_outbreak() -> ArkEvent:
 		"outcome": "Filtragem estabilizada! O foco de contaminação foi controlado com precisão."
 	}
 	ev.minigame_fail = {
-		"delta_power": -6, "delta_supplies": -8, "delta_morale": -14, "delta_politics": -8, "delta_contamination": 24,
-		"outcome": "Válvulas falharam! Nuvem radioativa se espalhou pelos corredores da Arca."
+		"delta_power": -12, "delta_supplies": -14, "delta_morale": -22, "delta_politics": -12, "delta_contamination": 34,
+		"kills_in_room": true,
+		"outcome": "COLAPSO NAS VÁLVULAS! A nuvem radioativa vitimou um morador na enfermaria!"
 	}
 	ev.options = [
 		{
@@ -407,11 +415,52 @@ static func _event_final_vote() -> ArkEvent:
 			"outcome": "A escotilha se abre com disciplina férrea."
 		},
 		{
-			"label": "Baixar a rampa celebrando uma nova comunidade",
+			"label": "Abrir as portas celebrando uma nova comunidade",
 			"required_professions": [],
 			"delta_power": 0, "delta_supplies": -6, "delta_morale": 16, "delta_politics": 6, "delta_contamination": 0,
 			"auth_delta": 0, "demo_delta": 2, "despot_delta": 0, "exposes_spy": false,
 			"outcome": "A luz do amanhecer invade o concreto da Arca pela primeira vez em anos."
+		}
+	]
+	return ev
+
+
+static func _event_haunting_manifestation() -> ArkEvent:
+	var ev := ArkEvent.new()
+	ev.id = "haunting_manifestation"
+	ev.title = "👁 PRESENÇA DESCONHECIDA NA ARCA"
+	ev.room_id = "medbay"
+	ev.is_emergency = true
+	var ghost_hint: String = "As câmeras contam UM morador a mais no escuro."
+	if GameState.last_deceased_name != "":
+		ghost_hint = "Sussurros com a voz de %s ecoam pelos alto-falantes e as câmeras contam um morador a mais no escuro!" % GameState.last_deceased_name
+	ev.description = "ALGO ENTROU NA ARCA SEM QUE NINGUÉM PERCEBESSE. %s As luzes morrem e o pânico paralisa o abrigo." % ghost_hint
+	ev.minigame_type = "reactor_seq"
+	ev.minigame_specialist_tags = ["computer_scientist", "family_terminal"]
+	ev.minigame_success = {
+		"delta_power": -12, "delta_supplies": 0, "delta_morale": 12, "delta_politics": 8, "delta_contamination": 0,
+		"pacifies_haunting": true,
+		"outcome": "Você sobrecarregou os refletores de emergência e expulsou a anomalia das sombras!"
+	}
+	ev.minigame_fail = {
+		"delta_power": -30, "delta_supplies": 0, "delta_morale": -50, "delta_politics": -30, "delta_contamination": 0,
+		"haunting_defeat": true,
+		"outcome": "As luzes se apagaram de vez... e a sombra avançou sobre a Sala de Controle."
+	}
+	ev.options = [
+		{
+			"label": "[Criança Doente] \"Ela só está perdida no escuro...\" — Deixar a criança guiar a sombra",
+			"required_professions": ["family_terminal"],
+			"delta_power": 4, "delta_supplies": 0, "delta_morale": 26, "delta_politics": 14, "delta_contamination": 0,
+			"auth_delta": 0, "demo_delta": 2, "despot_delta": 0, "exposes_spy": false, "pacifies_haunting": true,
+			"outcome": "A criança estendeu a mão no corredor escuro e sussurrou uma canção. A sombra se dissolveu em luz quente — a Arca inteira chorou de alívio."
+		},
+		{
+			"label": "Lacrar metade dos corredores e queimar energia máxima nos holofotes (-28 Energia, -22 Moral)",
+			"required_professions": [],
+			"delta_power": -28, "delta_supplies": -14, "delta_morale": -22, "delta_politics": -10, "delta_contamination": 0,
+			"auth_delta": 1, "demo_delta": 0, "despot_delta": 0, "exposes_spy": false, "pacifies_haunting": true,
+			"outcome": "Os holofotes queimaram boa parte da reserva elétrica, mas os sussurros cessaram."
 		}
 	]
 	return ev
