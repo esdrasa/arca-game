@@ -399,14 +399,21 @@ func _build_report_panel() -> void:
 	)
 	rep_crt.add_child(details)
 
-	var btn_replay := SkeuoUI.make_button("REVER ABERTURA", Vector2(216, 398), Vector2(260, 50), "steel", Color(0.92, 0.94, 0.90), 16)
+	var btn_menu := SkeuoUI.make_button("MENU PRINCIPAL", Vector2(76, 398), Vector2(226, 50), "steel", Color(0.92, 0.94, 0.90), 15)
+	btn_menu.pressed.connect(func() -> void:
+		AudioManager.play_click()
+		get_tree().change_scene_to_file("res://scenes/menu/main_menu.tscn")
+	)
+	_report_panel.add_child(btn_menu)
+
+	var btn_replay := SkeuoUI.make_button("REVER ABERTURA", Vector2(320, 398), Vector2(256, 50), "amber", Color(1.0, 0.96, 0.86), 15)
 	btn_replay.pressed.connect(func() -> void:
 		AudioManager.play_click()
 		get_tree().reload_current_scene()
 	)
 	_report_panel.add_child(btn_replay)
 
-	var btn_new := SkeuoUI.make_button("NOVA PARTIDA (ESTAÇÕES)", Vector2(516, 398), Vector2(360, 50), "green", Color(0.78, 1.0, 0.82), 17)
+	var btn_new := SkeuoUI.make_button("NOVA PARTIDA (ESTAÇÕES)", Vector2(594, 398), Vector2(442, 50), "green", Color(0.92, 1.0, 0.94), 16)
 	btn_new.pressed.connect(func() -> void:
 		AudioManager.play_click()
 		get_tree().change_scene_to_file("res://scenes/phase1_gate/gate_scene.tscn")

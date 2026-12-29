@@ -6,8 +6,8 @@ config_version=5
 [application]
 
 config/name="A Arca"
-config/description="Sobrevivência nuclear e intriga política em etapas."
-run/main_scene="res://scenes/intro/intro_scene.tscn"
+config/description="v1.0 — Sobrevivência nuclear, triagem nos trilhos e intriga política em etapas."
+run/main_scene="res://scenes/menu/main_menu.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 
 [autoload]

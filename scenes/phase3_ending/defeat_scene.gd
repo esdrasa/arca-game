@@ -130,7 +130,14 @@ func _build_ui() -> void:
 	)
 	crt.add_child(details)
 
-	var btn_retry := SkeuoUI.make_button("TENTAR NOVAMENTE (REINICIAR ESTAÇÕES)", Vector2(266, 502), Vector2(520, 58), "red", Color(1.0, 0.84, 0.78), 18)
+	var btn_menu := SkeuoUI.make_button("MENU PRINCIPAL", Vector2(114, 502), Vector2(276, 58), "steel", Color(0.94, 0.96, 0.92), 16)
+	btn_menu.pressed.connect(func() -> void:
+		AudioManager.play_click()
+		get_tree().change_scene_to_file("res://scenes/menu/main_menu.tscn")
+	)
+	_panel.add_child(btn_menu)
+
+	var btn_retry := SkeuoUI.make_button("TENTAR NOVAMENTE (ESTAÇÕES)", Vector2(414, 502), Vector2(524, 58), "red", Color(1.0, 0.92, 0.90), 17)
 	btn_retry.pressed.connect(func() -> void:
 		AudioManager.play_click()
 		get_tree().change_scene_to_file("res://scenes/phase1_gate/gate_scene.tscn")

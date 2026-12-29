@@ -6,6 +6,8 @@ var _player: AudioStreamPlayer
 var _generator: AudioStreamGenerator
 var _sample_rate: float = 22050.0
 var _rng := RandomNumberGenerator.new()
+var _muted: bool = false
+var _volume_percent: float = 80.0
 
 
 func _ready() -> void:
@@ -15,8 +17,36 @@ func _ready() -> void:
 	_generator.mix_rate = _sample_rate
 	_generator.buffer_length = 0.50
 	_player.stream = _generator
-	_player.volume_db = -9.0
+	_apply_volume()
 	add_child(_player)
+
+
+func set_muted(muted: bool) -> void:
+	_muted = muted
+	_apply_volume()
+
+
+func is_muted() -> bool:
+	return _muted
+
+
+func set_master_volume_percent(pct: float) -> void:
+	_volume_percent = clampf(pct, 0.0, 100.0)
+	_apply_volume()
+
+
+func get_master_volume_percent() -> float:
+	return _volume_percent
+
+
+func _apply_volume() -> void:
+	if _player == null:
+		return
+	if _muted or _volume_percent <= 0.5:
+		_player.volume_db = -80.0
+	else:
+		var lin: float = clampf(_volume_percent / 100.0, 0.01, 1.0)
+		_player.volume_db = linear_to_db(lin) - 6.0
 
 
 func play_click() -> void:
