@@ -23,7 +23,7 @@ var _awaiting_decision: bool = false
 func _ready() -> void:
 	if GameState.approved_residents.is_empty():
 		var defaults := CandidatesFactory.create_mvp_candidates()
-		for i in range(5):
+		for i in range(6):
 			GameState.approve_resident(defaults[i])
 
 	_setup_world()
@@ -87,7 +87,7 @@ func _spawn_residents() -> void:
 		var slot_idx: int = int(room_counts[room_id])
 		room_counts[room_id] = slot_idx + 1
 
-		var start_x: float = clampf(bounds.x + 70.0 + slot_idx * 115.0, bounds.x, bounds.y)
+		var start_x: float = clampf(bounds.x + 60.0 + slot_idx * 105.0, bounds.x, bounds.y)
 		var actor := ResidentActor.new()
 		add_child(actor)
 		actor.setup(r, room_id, Vector2(start_x, floor_y), bounds)
@@ -98,9 +98,8 @@ func _build_hud() -> void:
 	_hud_layer = CanvasLayer.new()
 	add_child(_hud_layer)
 
-	# Barra superior de recursos
 	var top_bar := ColorRect.new()
-	top_bar.color = Color(0.06, 0.08, 0.08, 0.94)
+	top_bar.color = Color(0.05, 0.06, 0.06, 0.94)
 	top_bar.position = Vector2(0, 0)
 	top_bar.size = Vector2(1280, 50)
 	_hud_layer.add_child(top_bar)
@@ -108,26 +107,25 @@ func _build_hud() -> void:
 	_top_stats = Label.new()
 	_top_stats.position = Vector2(20, 12)
 	_top_stats.size = Vector2(1240, 28)
-	_top_stats.add_theme_font_size_override("font_size", 18)
-	_top_stats.add_theme_color_override("font_color", Color(0.86, 0.95, 0.80))
+	_top_stats.add_theme_font_size_override("font_size", 17)
+	_top_stats.add_theme_color_override("font_color", Color(0.86, 0.94, 0.80))
 	_hud_layer.add_child(_top_stats)
 
-	# Barra inferior (atalhos de câmera + avançar ciclo)
 	var bot_bar := ColorRect.new()
-	bot_bar.color = Color(0.06, 0.08, 0.08, 0.94)
+	bot_bar.color = Color(0.05, 0.06, 0.06, 0.94)
 	bot_bar.position = Vector2(0, 650)
 	bot_bar.size = Vector2(1280, 70)
 	_hud_layer.add_child(bot_bar)
 
 	var room_btns: Array = [
-		["0: GERAL", "", 18, 108],
-		["1: LAB", "lab", 136, 98],
-		["2: ENFERM.", "medbay", 244, 118],
-		["3: REATOR", "reactor", 372, 116],
-		["4: REFEIT.", "cafeteria", 498, 118]
+		["0: GERAL", "", 18, 104],
+		["1: LAB", "lab", 130, 92],
+		["2: ENFERM.", "medbay", 230, 112],
+		["3: REATOR", "reactor", 350, 112],
+		["4: REFEIT.", "cafeteria", 470, 112]
 	]
 	for item in room_btns:
-		var btn := _make_button(String(item[0]), Vector2(float(item[2]), 664), Vector2(float(item[3]), 42), Color(0.18, 0.22, 0.24), 14)
+		var btn := _make_button(String(item[0]), Vector2(float(item[2]), 664), Vector2(float(item[3]), 42), Color(0.16, 0.19, 0.20), 14)
 		var target_room: String = String(item[1])
 		btn.pressed.connect(func() -> void:
 			if _awaiting_decision:
@@ -140,26 +138,25 @@ func _build_hud() -> void:
 		_hud_layer.add_child(btn)
 
 	_status_banner = Label.new()
-	_status_banner.position = Vector2(632, 672)
-	_status_banner.size = Vector2(390, 26)
+	_status_banner.position = Vector2(598, 672)
+	_status_banner.size = Vector2(424, 26)
 	_status_banner.add_theme_font_size_override("font_size", 15)
 	_status_banner.add_theme_color_override("font_color", Color(0.95, 0.84, 0.45))
 	_status_banner.text = "Clique em uma sala para dar zoom"
 	_hud_layer.add_child(_status_banner)
 
-	_btn_next_cycle = _make_button("PRÓXIMO CICLO ->", Vector2(1036, 662), Vector2(226, 46), Color(0.18, 0.48, 0.30), 16)
+	_btn_next_cycle = _make_button("PRÓXIMO CICLO ->", Vector2(1036, 662), Vector2(226, 46), Color(0.18, 0.44, 0.28), 16)
 	_btn_next_cycle.pressed.connect(_on_next_cycle_pressed)
 	_btn_next_cycle.disabled = true
 	_hud_layer.add_child(_btn_next_cycle)
 
-	# Painel de Crise / Evento (lado direito ao dar zoom automático)
 	_event_panel = Panel.new()
 	_event_panel.position = Vector2(676, 74)
-	_event_panel.size = Vector2(576, 550)
+	_event_panel.size = Vector2(576, 554)
 	_event_panel.visible = false
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.07, 0.09, 0.10, 0.96)
-	sb.border_color = Color(0.90, 0.66, 0.22)
+	sb.bg_color = Color(0.06, 0.075, 0.08, 0.96)
+	sb.border_color = Color(0.88, 0.62, 0.20)
 	sb.set_border_width_all(3)
 	_event_panel.add_theme_stylebox_override("panel", sb)
 	_hud_layer.add_child(_event_panel)
@@ -172,29 +169,33 @@ func _build_hud() -> void:
 	_event_panel.add_child(_event_title)
 
 	_event_desc = RichTextLabel.new()
-	_event_desc.position = Vector2(22, 62)
-	_event_desc.size = Vector2(532, 150)
+	_event_desc.position = Vector2(22, 60)
+	_event_desc.size = Vector2(532, 154)
 	_event_desc.bbcode_enabled = true
-	_event_desc.add_theme_font_size_override("normal_font_size", 18)
-	_event_desc.add_theme_color_override("default_color", Color(0.92, 0.94, 0.92))
+	_event_desc.add_theme_font_size_override("normal_font_size", 17)
+	_event_desc.add_theme_color_override("default_color", Color(0.92, 0.93, 0.90))
 	_event_panel.add_child(_event_desc)
 
 	_event_options_box = VBoxContainer.new()
 	_event_options_box.position = Vector2(22, 224)
-	_event_options_box.size = Vector2(532, 304)
+	_event_options_box.size = Vector2(532, 310)
 	_event_options_box.add_theme_constant_override("separation", 14)
 	_event_panel.add_child(_event_options_box)
 
 
 func _refresh_hud() -> void:
-	_top_stats.text = "CICLO %d/%d   |   ENERGIA: %d   |   SUPRIMENTOS: %d   |   MORAL: %d   |   POLÍTICA: %d   |   RADIAÇÃO: %d%%" % [
+	var cult_txt: String = ""
+	if GameState.has_active_trait("future_despot"):
+		cult_txt = "  |  CULTO: %d/5" % mini(GameState.despot_influence, 5)
+	_top_stats.text = "CICLO %d/%d  |  ENERGIA: %d  |  SUPRIM.: %d  |  MORAL: %d  |  POLÍT.: %d  |  RAD: %d%%%s" % [
 		GameState.current_cycle,
 		GameState.TOTAL_CYCLES,
 		GameState.power,
 		GameState.supplies,
 		GameState.morale,
 		GameState.political_stability,
-		GameState.internal_contamination
+		GameState.internal_contamination,
+		cult_txt
 	]
 
 
@@ -255,8 +256,8 @@ func _show_event_panel(ev: ArkEvent) -> void:
 		if not unlocked:
 			label_txt = "[BLOQUEADO] " + label_txt
 
-		var col: Color = Color(0.16, 0.38, 0.32) if (unlocked and not reqs.is_empty()) else Color(0.20, 0.24, 0.28)
-		var btn := _make_button(label_txt, Vector2.ZERO, Vector2(532, 74), col, 16)
+		var col: Color = Color(0.16, 0.36, 0.30) if (unlocked and not reqs.is_empty()) else Color(0.19, 0.22, 0.25)
+		var btn := _make_button(label_txt, Vector2.ZERO, Vector2(532, 76), col, 16)
 		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		btn.disabled = not unlocked
 		btn.pressed.connect(_on_event_option_chosen.bind(opt))
@@ -276,6 +277,7 @@ func _on_event_option_chosen(opt: Dictionary) -> void:
 	)
 	GameState.authoritarian_score += int(opt.get("auth_delta", 0))
 	GameState.democratic_score += int(opt.get("demo_delta", 0))
+	GameState.despot_influence = maxi(GameState.despot_influence + int(opt.get("despot_delta", 0)), 0)
 
 	if bool(opt.get("exposes_spy", false)):
 		var spy := GameState.get_first_by_trait("spy")
@@ -283,10 +285,18 @@ func _on_event_option_chosen(opt: Dictionary) -> void:
 			spy.exposed = true
 			GameState.spies_exposed += 1
 
+	if bool(opt.get("comforts_daughter", false)):
+		var fam := GameState.get_first_by_trait("terminal_illness")
+		if fam != null:
+			fam.daughter_comforted = true
+
+	# Efeitos passivos de cada ciclo
 	if GameState.has_profession("artist"):
 		GameState.apply_delta(0, 0, 4, 0, 0)
 	if GameState.has_active_trait("contaminated"):
 		GameState.apply_delta(0, 0, -2, 0, 6)
+	if GameState.has_active_trait("future_despot"):
+		GameState.despot_influence += 1 # Carisma cresce a cada ciclo se não for contido
 
 	var outcome: String = String(opt.get("outcome", "Decisão aplicada."))
 	GameState.log_entry(outcome)
@@ -301,7 +311,8 @@ func _on_event_option_chosen(opt: Dictionary) -> void:
 	_cross_section.emergency_room_id = ""
 	_event_panel.visible = false
 	_awaiting_decision = false
-	_status_banner.text = outcome.left(46) + ("..." if outcome.length() > 46 else "")
+	_status_banner.text = outcome.left(48) + ("..." if outcome.length() > 48 else "")
+	_refresh_hud()
 	_focus_overview()
 
 	if GameState.is_ark_collapsed():
@@ -343,8 +354,8 @@ func _make_button(txt: String, pos: Vector2, sz: Vector2, bg_col: Color, font_sz
 	var hover := normal.duplicate() as StyleBoxFlat
 	hover.bg_color = bg_col.lightened(0.15)
 	var disabled := normal.duplicate() as StyleBoxFlat
-	disabled.bg_color = Color(0.14, 0.14, 0.15)
-	disabled.border_color = Color(0.24, 0.24, 0.25)
+	disabled.bg_color = Color(0.13, 0.13, 0.14)
+	disabled.border_color = Color(0.22, 0.22, 0.23)
 	btn.add_theme_stylebox_override("normal", normal)
 	btn.add_theme_stylebox_override("hover", hover)
 	btn.add_theme_stylebox_override("pressed", hover)

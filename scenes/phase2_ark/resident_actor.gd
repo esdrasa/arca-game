@@ -1,14 +1,16 @@
 class_name ResidentActor
 extends Node2D
 
-## Personagem em pixel art (Nearest) com nome e balões em texto suave (Linear).
+## Personagem em pixel art (Nearest) com suporte a duplas (Pai & Filha),
+## aura messiânica do Líder estilo Duna e animações expressivas.
 
-enum AnimState { IDLE, WALK, WORK, ENTERTAIN, SICK, SABOTAGE, PROTEST }
+enum AnimState { IDLE, WALK, WORK, ENTERTAIN, SICK, SABOTAGE, PROTEST, PREACH }
 
 var data: ResidentData
 var assigned_room: String = "cafeteria"
 var walk_bounds: Vector2 = Vector2(120.0, 560.0)
 var show_name_tag: bool = false
+var script_controlled: bool = false # Usado na animação da Fase 3 (caminhando para fora da Arca)
 
 var _state: AnimState = AnimState.IDLE
 var _target_x: float = 0.0
@@ -30,8 +32,8 @@ func _ready() -> void:
 
 func _build_smooth_labels() -> void:
 	_name_badge = Panel.new()
-	_name_badge.position = Vector2(-48, 8)
-	_name_badge.size = Vector2(96, 20)
+	_name_badge.position = Vector2(-56, 8)
+	_name_badge.size = Vector2(112, 20)
 	_name_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_name_badge.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_name_badge.visible = false
@@ -70,7 +72,8 @@ func setup(p_data: ResidentData, p_room: String, p_pos: Vector2, p_bounds: Vecto
 	_target_x = p_pos.x
 	if _name_label != null and data != null:
 		_name_label.text = data.display_name.split(" ")[0]
-	_pick_next_action()
+	if not script_controlled:
+		_pick_next_action()
 
 
 func force_reaction(new_state: AnimState, icon: String, duration: float = 3.5) -> void:
@@ -79,20 +82,27 @@ func force_reaction(new_state: AnimState, icon: String, duration: float = 3.5) -
 	_state_timer = duration
 
 
+func set_cinematic_walk(walking: bool, dir: float = 1.0) -> void:
+	script_controlled = true
+	_facing = dir
+	_state = AnimState.WALK if walking else AnimState.IDLE
+	_bubble_icon = ""
+
+
 func _process(delta: float) -> void:
 	_anim_time += delta
-	_state_timer -= delta
-
-	if _state == AnimState.WALK:
-		var dir: float = signf(_target_x - position.x)
-		if absf(_target_x - position.x) < 4.0:
-			position.x = _target_x
+	if not script_controlled:
+		_state_timer -= delta
+		if _state == AnimState.WALK:
+			var dir: float = signf(_target_x - position.x)
+			if absf(_target_x - position.x) < 4.0:
+				position.x = _target_x
+				_pick_next_action()
+			else:
+				_facing = dir if dir != 0.0 else _facing
+				position.x += dir * 64.0 * delta
+		elif _state_timer <= 0.0:
 			_pick_next_action()
-		else:
-			_facing = dir if dir != 0.0 else _facing
-			position.x += dir * 68.0 * delta
-	elif _state_timer <= 0.0:
-		_pick_next_action()
 
 	_update_smooth_labels()
 	queue_redraw()
@@ -113,7 +123,11 @@ func _update_smooth_labels() -> void:
 		elif _bubble_icon != "":
 			_bubble_label.text = _bubble_icon
 			_bubble_label.position = Vector2(-18, -104)
-			var col: Color = Color(0.98, 0.35, 0.30) if _state == AnimState.PROTEST else Color(0.95, 0.85, 0.40)
+			var col: Color = Color(0.95, 0.85, 0.40)
+			if _state == AnimState.PROTEST:
+				col = Color(0.98, 0.35, 0.30)
+			elif _state == AnimState.PREACH:
+				col = Color(0.98, 0.72, 0.22)
 			_bubble_label.add_theme_color_override("font_color", col)
 			_bubble_label.visible = true
 		else:
@@ -125,9 +139,14 @@ func _pick_next_action() -> void:
 		return
 	var roll: float = _rng.randf()
 
-	if data.has_trait("contaminated") and roll < 0.40:
+	if data.has_trait("future_despot") and roll < 0.45:
+		_state = AnimState.PREACH
+		_bubble_icon = "✦"
+		_state_timer = _rng.randf_range(2.8, 4.4)
+		return
+	if (data.has_trait("contaminated") or data.has_trait("terminal_illness")) and roll < 0.42:
 		_state = AnimState.SICK
-		_bubble_icon = "!"
+		_bubble_icon = "♥" if data.has_trait("terminal_illness") else "!"
 		_state_timer = _rng.randf_range(2.2, 3.8)
 		return
 	if data.has_trait("spy") and not data.exposed and roll < 0.35:
@@ -153,7 +172,7 @@ func _pick_next_action() -> void:
 		_state_timer = 5.5
 	elif roll < 0.80:
 		_state = AnimState.WORK
-		_bubble_icon = "*" if data.profession_tag in ["nuclear_scientist", "engineer", "biologist", "medic"] else ""
+		_bubble_icon = "*" if data.profession_tag in ["nuclear_scientist", "computer_scientist", "engineer", "biologist", "medic"] else ""
 		_state_timer = _rng.randf_range(2.5, 4.5)
 	else:
 		_state = AnimState.IDLE
@@ -165,10 +184,16 @@ func _draw() -> void:
 	if data == null:
 		return
 
-	var s: float = 2.6 # Escala pixel art para o personagem
+	var s: float = 2.6
+
+	# Aura sutil de liderança carismática/messiânica (estilo Duna)
+	if _state == AnimState.PREACH and data.has_trait("future_despot"):
+		var pulse: float = 0.12 + 0.08 * sin(_anim_time * 4.0)
+		draw_circle(Vector2(0, -14 * s), 16 * s, Color(0.96, 0.68, 0.22, pulse))
 
 	# Sombra no chão
-	draw_rect(Rect2(-7 * s, -2 * s, 14 * s, 3 * s), Color(0.0, 0.0, 0.0, 0.38))
+	var shadow_w: float = 22 * s if data.is_pair else 14 * s
+	draw_rect(Rect2(-7 * s, -2 * s, shadow_w, 3 * s), Color(0.0, 0.0, 0.0, 0.42))
 
 	var bob: float = 0.0
 	var leg_offset: float = 0.0
@@ -186,12 +211,12 @@ func _draw() -> void:
 			bob = sin(_anim_time * 5.0) * 1.2
 			arm_raise = -2.0 + sin(_anim_time * 9.0) * 1.5
 		AnimState.SICK:
-			crouch = 2.0
-			shiver_x = sin(_anim_time * 22.0) * 1.0
+			crouch = 1.8
+			shiver_x = sin(_anim_time * 18.0) * 0.8
 		AnimState.SABOTAGE:
 			crouch = 3.0
-		AnimState.PROTEST:
-			bob = absf(sin(_anim_time * 7.0)) * -2.2
+		AnimState.PROTEST, AnimState.PREACH:
+			bob = absf(sin(_anim_time * 5.5)) * -1.8
 			arm_raise = -5.0
 		_:
 			bob = sin(_anim_time * 2.5) * 0.6
@@ -218,7 +243,7 @@ func _draw() -> void:
 
 	# Cabeça
 	var skin: Color = data.skin_color
-	if _state == AnimState.SICK:
+	if _state == AnimState.SICK and data.has_trait("contaminated"):
 		skin = skin.lerp(Color(0.55, 0.85, 0.45), 0.35)
 	draw_rect(Rect2(ox - 4 * s, oy - 23 * s, 8 * s, 8 * s), skin)
 
@@ -236,8 +261,22 @@ func _draw() -> void:
 	if data.has_glasses:
 		draw_rect(Rect2(ox + (-3 + eye_shift) * s, oy - 21 * s, 7 * s, 3 * s), Color(0.75, 0.92, 0.96, 0.55), false, 2.0)
 
-	# Partículas pixel-art de doença / sabotagem
-	if _state == AnimState.SICK:
+	# Se for dupla (Marcos & pequena Sofia), desenha a filha de mãos dadas ao lado!
+	if data.is_pair:
+		var dx: float = ox + 9.5 * s
+		var dy: float = floor(sin(_anim_time * 3.0 + 1.0) * 1.2)
+		# Cobertor / vestidinho da filha
+		draw_rect(Rect2(dx - 3 * s, dy - 10 * s, 6 * s, 7 * s), Color(0.58, 0.42, 0.46))
+		draw_rect(Rect2(dx - 2 * s, -3 * s, 1.8 * s, 3 * s), Color(0.28, 0.24, 0.26))
+		draw_rect(Rect2(dx + 0.4 * s, -3 * s, 1.8 * s, 3 * s), Color(0.28, 0.24, 0.26))
+		# Cabeça pálida da Sofia
+		draw_rect(Rect2(dx - 2.6 * s, dy - 15 * s, 5.2 * s, 5.2 * s), Color(0.90, 0.84, 0.80))
+		draw_rect(Rect2(dx - 3 * s, dy - 16 * s, 6 * s, 2.5 * s), Color(0.24, 0.18, 0.14))
+		draw_rect(Rect2(dx - 1.2 * s, dy - 13 * s, 1.0 * s, 1.0 * s), Color(0.10, 0.10, 0.12))
+		draw_rect(Rect2(dx + 0.8 * s, dy - 13 * s, 1.0 * s, 1.0 * s), Color(0.10, 0.10, 0.12))
+
+	# Partículas de contaminação / sabotagem
+	if _state == AnimState.SICK and data.has_trait("contaminated"):
 		var puff_y: float = oy - 24 * s - fmod(_anim_time * 24.0, 20.0)
 		draw_rect(Rect2(ox + 12, puff_y, 5, 5), Color(0.50, 0.95, 0.38, 0.85))
 	elif _state == AnimState.SABOTAGE:

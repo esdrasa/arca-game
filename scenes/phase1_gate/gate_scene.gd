@@ -1,8 +1,9 @@
 extends Control
 
-## Fase 1 — O Portão da Arca (Layout HD 1280x720): inspeção sob pressão nuclear.
+## Fase 1 — O Portão da Arca: estética sombria industrial inspirada em "The Last Elevator"
+## com comporta blindada frontal à esquerda e painel metálico de controle + documentos à direita.
 
-const GATE_TIME_SECONDS: float = 150.0
+const GATE_TIME_SECONDS: float = 180.0
 
 var _candidates: Array[ResidentData] = []
 var _index: int = 0
@@ -15,7 +16,8 @@ var _dossier_checked: bool = false
 var _interrogated: bool = false
 
 # UI refs
-var _top_label: Label
+var _led_header: Label
+var _top_stats: Label
 var _portrait: PortraitView
 var _quote_label: RichTextLabel
 var _doc_label: RichTextLabel
@@ -42,115 +44,126 @@ func _process(delta: float) -> void:
 	_time_left = maxf(_time_left - delta, 0.0)
 	_update_top_bar()
 	if _time_left <= 0.0:
-		_finish_gate_phase("SIRENE NUCLEAR! O TEMPO ACABOU — AS PORTAS ESTÃO SELANDO!")
+		_finish_gate_phase("SIRENE NUCLEAR! O TEMPO ACABOU — COMPORTAS SELANDO!")
 
 
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 
-	# Fundo geral
+	# Fundo metálico industrial escuro
 	var bg := ColorRect.new()
-	bg.color = Color(0.08, 0.09, 0.10)
+	bg.color = Color(0.05, 0.05, 0.055)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 
-	# Barra superior
+	# Barra superior estilo painel LED industrial (como o display "50F / 41" das referências)
 	var top_bar := ColorRect.new()
-	top_bar.color = Color(0.12, 0.15, 0.14)
+	top_bar.color = Color(0.09, 0.085, 0.08)
 	top_bar.position = Vector2(0, 0)
-	top_bar.size = Vector2(1280, 52)
+	top_bar.size = Vector2(1280, 50)
 	add_child(top_bar)
 
-	_top_label = _make_label(Vector2(24, 13), Vector2(1232, 28), 18, Color(0.84, 0.96, 0.74))
-	add_child(_top_label)
+	var led_panel := _make_panel(Vector2(18, 7), Vector2(168, 36), Color(0.03, 0.03, 0.03), Color(0.36, 0.24, 0.16))
+	add_child(led_panel)
 
-	# Esquerda: Retrato na cabine
+	_led_header = _make_label(Vector2(24, 11), Vector2(156, 28), 20, Color(0.98, 0.48, 0.18))
+	_led_header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(_led_header)
+
+	_top_stats = _make_label(Vector2(204, 13), Vector2(1056, 26), 17, Color(0.86, 0.84, 0.78))
+	add_child(_top_stats)
+
+	# ESQUERDA: Grande janela da comporta blindada (visão em 1ª pessoa do corredor!)
 	_portrait = PortraitView.new()
-	_portrait.position = Vector2(24, 72)
-	_portrait.size = Vector2(540, 310)
+	_portrait.position = Vector2(18, 62)
+	_portrait.size = Vector2(676, 466)
 	add_child(_portrait)
 
-	# Esquerda: Caixa de fala do candidato
-	var quote_bg := _make_panel(Vector2(24, 396), Vector2(540, 224), Color(0.11, 0.13, 0.12), Color(0.28, 0.34, 0.30))
+	# ESQUERDA INFERIOR: Legenda / fala do candidato na porta
+	var quote_bg := _make_panel(Vector2(18, 536), Vector2(676, 168), Color(0.08, 0.08, 0.085), Color(0.30, 0.24, 0.20))
 	add_child(quote_bg)
 
 	_quote_label = RichTextLabel.new()
-	_quote_label.position = Vector2(40, 410)
-	_quote_label.size = Vector2(508, 196)
+	_quote_label.position = Vector2(34, 548)
+	_quote_label.size = Vector2(644, 144)
 	_quote_label.bbcode_enabled = true
 	_quote_label.add_theme_font_size_override("normal_font_size", 17)
-	_quote_label.add_theme_color_override("default_color", Color(0.90, 0.92, 0.88))
+	_quote_label.add_theme_color_override("default_color", Color(0.90, 0.89, 0.85))
 	add_child(_quote_label)
 
-	# Direita: Ficha / Passaporte
-	var doc_bg := _make_panel(Vector2(588, 72), Vector2(668, 240), Color(0.15, 0.14, 0.12), Color(0.48, 0.42, 0.30))
+	# DIREITA: Painel metálico lateral da Arca (como o painel de botões do elevador!)
+	var right_shell := _make_panel(Vector2(708, 62), Vector2(554, 642), Color(0.11, 0.11, 0.115), Color(0.28, 0.24, 0.20))
+	add_child(right_shell)
+
+	# Ficha / Passaporte no topo do painel direito
+	var doc_bg := _make_panel(Vector2(724, 78), Vector2(522, 224), Color(0.14, 0.13, 0.11), Color(0.46, 0.36, 0.24))
 	add_child(doc_bg)
 
 	_doc_label = RichTextLabel.new()
-	_doc_label.position = Vector2(608, 86)
-	_doc_label.size = Vector2(628, 212)
+	_doc_label.position = Vector2(740, 90)
+	_doc_label.size = Vector2(490, 200)
 	_doc_label.bbcode_enabled = true
-	_doc_label.add_theme_font_size_override("normal_font_size", 18)
-	_doc_label.add_theme_color_override("default_color", Color(0.96, 0.92, 0.82))
+	_doc_label.add_theme_font_size_override("normal_font_size", 16)
+	_doc_label.add_theme_color_override("default_color", Color(0.95, 0.91, 0.82))
 	add_child(_doc_label)
 
-	# Direita: Botões de ferramentas de inspeção
-	_btn_geiger = _make_button("CONTADOR GEIGER", Vector2(588, 326), Vector2(214, 52), Color(0.20, 0.35, 0.24), 15)
+	# Botões de inspeção industrial
+	_btn_geiger = _make_button("GEIGER", Vector2(724, 314), Vector2(166, 48), Color(0.18, 0.28, 0.20), 15)
 	_btn_geiger.pressed.connect(_on_geiger_pressed)
 	add_child(_btn_geiger)
 
-	_btn_dossier = _make_button("DOSSIÊ POLÍTICO (-5s)", Vector2(814, 326), Vector2(216, 52), Color(0.20, 0.28, 0.40), 15)
+	_btn_dossier = _make_button("DOSSIÊ (-5s)", Vector2(902, 314), Vector2(166, 48), Color(0.18, 0.24, 0.32), 15)
 	_btn_dossier.pressed.connect(_on_dossier_pressed)
 	add_child(_btn_dossier)
 
-	_btn_interrogate = _make_button("INTERROGAR (-5s)", Vector2(1042, 326), Vector2(214, 52), Color(0.38, 0.28, 0.18), 15)
+	_btn_interrogate = _make_button("PERGUNTAR (-5s)", Vector2(1080, 314), Vector2(166, 48), Color(0.34, 0.24, 0.16), 14)
 	_btn_interrogate.pressed.connect(_on_interrogate_pressed)
 	add_child(_btn_interrogate)
 
-	# Direita: Terminal de resultados (Geiger + Dossiê)
-	var term_bg := _make_panel(Vector2(588, 396), Vector2(668, 224), Color(0.05, 0.10, 0.08), Color(0.24, 0.50, 0.34))
+	# Terminal de saída (estilo monitor verde-âmbar antigo)
+	var term_bg := _make_panel(Vector2(724, 374), Vector2(522, 186), Color(0.04, 0.06, 0.05), Color(0.24, 0.42, 0.30))
 	add_child(term_bg)
 
 	_terminal_label = RichTextLabel.new()
-	_terminal_label.position = Vector2(608, 412)
-	_terminal_label.size = Vector2(628, 192)
+	_terminal_label.position = Vector2(740, 386)
+	_terminal_label.size = Vector2(490, 162)
 	_terminal_label.bbcode_enabled = true
-	_terminal_label.add_theme_font_size_override("normal_font_size", 17)
-	_terminal_label.add_theme_color_override("default_color", Color(0.55, 0.94, 0.64))
+	_terminal_label.add_theme_font_size_override("normal_font_size", 16)
+	_terminal_label.add_theme_color_override("default_color", Color(0.62, 0.90, 0.64))
 	add_child(_terminal_label)
 
-	# Rodapé: Carimbos de decisão
-	_btn_approve = _make_button("APROVAR ENTRADA NA ARCA", Vector2(24, 640), Vector2(604, 60), Color(0.16, 0.48, 0.26), 19)
+	# Botões táteis metálicos grandes de decisão (estilo OPEN / CLOSE do elevador)
+	_btn_approve = _make_button("LIBERAR ENTRADA", Vector2(724, 578), Vector2(254, 108), Color(0.16, 0.40, 0.24), 18)
 	_btn_approve.pressed.connect(_on_approve_pressed)
 	add_child(_btn_approve)
 
-	_btn_reject = _make_button("BARRAR CANDIDATO", Vector2(652, 640), Vector2(604, 60), Color(0.54, 0.18, 0.18), 19)
+	_btn_reject = _make_button("FECHAR PORTA\n(BARRAR)", Vector2(992, 578), Vector2(254, 108), Color(0.48, 0.16, 0.14), 18)
 	_btn_reject.pressed.connect(_on_reject_pressed)
 	add_child(_btn_reject)
 
 	# Overlay final de transição para Fase 2
 	_end_overlay = ColorRect.new()
-	_end_overlay.color = Color(0.04, 0.05, 0.05, 0.95)
+	_end_overlay.color = Color(0.03, 0.035, 0.04, 0.95)
 	_end_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_end_overlay.visible = false
 	add_child(_end_overlay)
 
-	_end_summary = _make_label(Vector2(100, 120), Vector2(1080, 340), 22, Color(0.96, 0.86, 0.55))
+	_end_summary = _make_label(Vector2(100, 96), Vector2(1080, 390), 21, Color(0.96, 0.84, 0.52))
 	_end_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_end_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_end_overlay.add_child(_end_summary)
 
-	var btn_enter := _make_button("SELAR ESCOTILHA -> INICIAR FASE 2 (A ARCA)", Vector2(340, 500), Vector2(600, 72), Color(0.20, 0.48, 0.34), 20)
+	var btn_enter := _make_button("SELAR COMPORTA -> DESCER PARA A ARCA (FASE 2)", Vector2(310, 520), Vector2(660, 74), Color(0.22, 0.42, 0.28), 20)
 	btn_enter.pressed.connect(_on_enter_ark_pressed)
 	_end_overlay.add_child(btn_enter)
 
 
 func _load_current_candidate() -> void:
 	if GameState.approved_residents.size() >= GameState.MAX_ARK_SLOTS:
-		_finish_gate_phase("TODAS AS 5 VAGAS PREENCHIDAS! PORTAS DA ARCA SELANDO...")
+		_finish_gate_phase("TODAS AS %d VAGAS PREENCHIDAS! COMPORTAS SELANDO..." % GameState.MAX_ARK_SLOTS)
 		return
 	if _index >= _candidates.size():
-		_finish_gate_phase("FILA ENCERRADA! PORTAS DA ARCA SELANDO COM OS SELECIONADOS...")
+		_finish_gate_phase("FILA ENCERRADA! COMPORTAS SELANDO COM OS SELECIONADOS...")
 		return
 
 	var r: ResidentData = _candidates[_index]
@@ -160,22 +173,24 @@ func _load_current_candidate() -> void:
 	_transition_lock = false
 
 	_portrait.set_resident(r)
-	_quote_label.text = "[color=#c8d8b0]CANDIDATO DIZ:[/color]\n\"%s\"" % r.quote
+	_quote_label.text = "[color=#e9c46a]%s NA PORTA:[/color]\n\"%s\"" % [r.display_name.to_upper(), r.quote]
 
 	var doc_color: String = "#7ae582" if r.doc_status == "VÁLIDO" else "#f4a261"
-	var bribe_txt: String = ""
+	var extra_txt: String = ""
 	if r.bribe_supplies > 0:
-		bribe_txt = "\n[color=#ffd166]* OFERTA POLÍTICA: +%d Suprimentos na entrada[/color]" % r.bribe_supplies
+		extra_txt = "\n[color=#ffd166]* ACORDO POLÍTICO: +%d Suprimentos imediatos[/color]" % r.bribe_supplies
+	elif r.has_trait("terminal_illness"):
+		extra_txt = "\n[color=#ff9f9f]* ALERTA HUMANO: Criança em estado terminal (não contagioso)[/color]"
 
 	_doc_label.text = (
-		"[color=#f4d35e]PASSAPORTE DA ARCA #%02d[/color]\n\n" % (_index + 1) +
-		"NOME: %s (%d anos)\n" % [r.display_name, r.age] +
-		"PROFISSÃO: [color=#90e0ef]%s[/color]\n" % r.profession +
+		"[color=#f4a261]REGISTRO DE ACESSO — ARCA COMPACTA #04[/color]\n" +
+		"NOME: [color=#ffffff]%s[/color] (%d anos)\n" % [r.display_name, r.age] +
+		"FUNÇÃO: [color=#90e0ef]%s[/color]\n" % r.profession +
 		"FACÇÃO: %s\n" % r.faction +
-		"DOCUMENTO: [color=%s]%s[/color]%s" % [doc_color, r.doc_status, bribe_txt]
+		"PASSAPORTE: [color=%s]%s[/color]%s" % [doc_color, r.doc_status, extra_txt]
 	)
 
-	_terminal_label.text = "[color=#6abf7b]> TERMINAL DE TRIAGEM PRONTO.\n> Use CONTADOR GEIGER, DOSSIÊ POLÍTICO ou INTERROGAR antes de decidir.[/color]"
+	_terminal_label.text = "[color=#76b87f]> SENSORES DA COMPORTA ATIVOS.\n> Faça a checagem de radiação, consulte o dossiê ou interrogue antes de abrir.[/color]"
 	_btn_geiger.disabled = false
 	_btn_dossier.disabled = false
 	_btn_interrogate.disabled = false
@@ -185,12 +200,12 @@ func _load_current_candidate() -> void:
 func _update_top_bar() -> void:
 	var mins: int = int(_time_left) / 60
 	var secs: int = int(_time_left) % 60
-	_top_label.text = "FASE 1: PORTÃO DA ARCA   |   VAGAS: %d/%d   |   FILA: %d/%d   |   SUPRIMENTOS: %d   |   IMPACTO: %02d:%02d" % [
+	_led_header.text = "PORTA %02d/%02d" % [mini(_index + 1, _candidates.size()), _candidates.size()]
+	_top_stats.text = "VAGAS NA ARCA: %d/%d   |   SUPRIMENTOS: %d   |   MORAL INICIAL: %d   |   IMPACTO NUCLEAR: %02d:%02d" % [
 		GameState.approved_residents.size(),
 		GameState.MAX_ARK_SLOTS,
-		mini(_index + 1, _candidates.size()),
-		_candidates.size(),
 		GameState.supplies,
+		GameState.morale,
 		mins,
 		secs
 	]
@@ -236,8 +251,8 @@ func _refresh_terminal() -> void:
 		if r.radiation_msv >= 2.5:
 			status = "[color=#ff595e]PERIGO / CONTAMINADO![/color]"
 		elif r.radiation_msv >= 1.0:
-			status = "[color=#ffd166]ALERTA LEVE[/color]"
-		lines.append("> LEITURA GEIGER: %.1f mSv — %s" % [r.radiation_msv, status])
+			status = "[color=#ffd166]EXPOSIÇÃO LEVE[/color]"
+		lines.append("> GEIGER: %.1f mSv — %s" % [r.radiation_msv, status])
 	if _dossier_checked:
 		lines.append("\n> [color=#90e0ef]%s[/color]" % r.dossier_note)
 	_terminal_label.text = "\n".join(lines)
@@ -261,13 +276,14 @@ func _on_reject_pressed() -> void:
 	var r: ResidentData = _candidates[_index]
 	GameState.reject_resident(r)
 	_portrait.show_stamp(false)
+	_portrait.close_doors()
 	AudioManager.play_stamp_reject()
 	_advance_after_delay()
 
 
 func _advance_after_delay() -> void:
 	_update_top_bar()
-	var timer := get_tree().create_timer(0.45)
+	var timer := get_tree().create_timer(0.55)
 	await timer.timeout
 	_index += 1
 	_load_current_candidate()
@@ -275,16 +291,21 @@ func _advance_after_delay() -> void:
 
 func _finish_gate_phase(headline: String) -> void:
 	_phase_finished = true
+	_portrait.close_doors()
 	AudioManager.play_alert()
 	if GameState.approved_residents.is_empty():
 		GameState.approve_resident(_candidates[0])
 	var names: Array[String] = []
 	for r: ResidentData in GameState.approved_residents:
-		names.append("• %s (%s)" % [r.display_name, r.profession])
-	_end_summary.text = "%s\n\nMORADORES DENTRO DA ARCA (%d):\n\n%s" % [
+		names.append("• %s — %s" % [r.display_name, r.profession])
+	var extra_guilt: String = ""
+	if GameState.rejected_terminal_family:
+		extra_guilt = "\n\n(Você barrou Marcos e a pequena Sofia no portão. O silêncio pesa.)"
+	_end_summary.text = "%s\n\nSOBREVIVENTES SELECIONADOS (%d):\n\n%s%s" % [
 		headline,
 		GameState.approved_residents.size(),
-		"\n".join(names)
+		"\n".join(names),
+		extra_guilt
 	]
 	_end_overlay.visible = true
 
@@ -323,13 +344,13 @@ func _make_button(txt: String, pos: Vector2, sz: Vector2, bg_col: Color, font_sz
 	btn.add_theme_font_size_override("font_size", font_sz)
 	var normal := StyleBoxFlat.new()
 	normal.bg_color = bg_col
-	normal.border_color = bg_col.lightened(0.3)
+	normal.border_color = bg_col.lightened(0.32)
 	normal.set_border_width_all(2)
 	var hover := normal.duplicate() as StyleBoxFlat
-	hover.bg_color = bg_col.lightened(0.15)
+	hover.bg_color = bg_col.lightened(0.16)
 	var disabled := normal.duplicate() as StyleBoxFlat
-	disabled.bg_color = Color(0.15, 0.16, 0.17)
-	disabled.border_color = Color(0.24, 0.25, 0.26)
+	disabled.bg_color = Color(0.13, 0.13, 0.14)
+	disabled.border_color = Color(0.22, 0.22, 0.23)
 	btn.add_theme_stylebox_override("normal", normal)
 	btn.add_theme_stylebox_override("hover", hover)
 	btn.add_theme_stylebox_override("pressed", hover)
