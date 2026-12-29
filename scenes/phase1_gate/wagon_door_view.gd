@@ -59,7 +59,12 @@ var _stamp_box: Panel
 var _stamp_label: Label
 var _geiger_readout_lbl: Label
 var _drive_status_lbl: Label
-var _inspect_hint_lbl: Label
+# Ameaça rápida correndo para invadir a porta (Invasor / Cachorro Radioativo / Rato Radioativo)
+var _rush_kind: String = "" # "", "invader", "rad_dog", "rad_rat"
+var _rush_progress: float = 0.0
+var _rush_active: bool = false
+var _rush_blocked: bool = false
+var _rush_alert_lbl: Label
 
 
 func _ready() -> void:
@@ -162,6 +167,58 @@ func _build_smooth_overlays() -> void:
 	_inspect_hint_lbl.text = "🔍 ZOOM DE INSPEÇÃO — Observe olhos, pele, pescoço, suor e gola"
 	_inspect_hint_lbl.visible = false
 	add_child(_inspect_hint_lbl)
+
+	_rush_alert_lbl = Label.new()
+	_rush_alert_lbl.position = Vector2(54, 48)
+	_rush_alert_lbl.size = Vector2(568, 36)
+	_rush_alert_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_rush_alert_lbl.add_theme_font_size_override("font_size", 19)
+	_rush_alert_lbl.add_theme_color_override("font_color", Color(1.0, 0.26, 0.20))
+	_rush_alert_lbl.visible = false
+	add_child(_rush_alert_lbl)
+
+
+var _inspect_hint_lbl: Label
+
+
+func start_rush_threat(kind: String) -> void:
+	set_inspect_zoom(false)
+	_rush_kind = kind
+	_rush_progress = 0.0
+	_rush_active = true
+	_rush_blocked = false
+	if kind == "invader":
+		_rush_alert_lbl.text = "⚠ INVASOR CORRENDO PARA A PORTA! APERTE [ESPAÇO] OU FECHE!"
+	elif kind == "rad_dog":
+		_rush_alert_lbl.text = "☢ CACHORRO RADIOATIVO ATACANDO! FECHE A PORTA [ESPAÇO]!"
+	else:
+		_rush_alert_lbl.text = "☢ RATO RADIOATIVO INVADINDO! FECHE A PORTA [ESPAÇO]!"
+	_rush_alert_lbl.visible = true
+	AudioManager.play_alert()
+
+
+func update_rush_threat(progress: float) -> void:
+	_rush_progress = clampf(progress, 0.0, 1.0)
+	_rush_alert_lbl.modulate.a = 0.55 + 0.45 * sin(_time * 18.0)
+
+
+func block_rush_threat() -> void:
+	_rush_active = false
+	_rush_blocked = true
+	_rush_alert_lbl.text = "✔ PORTA BATIDA A TEMPO — INVASÃO BLOQUEADA!"
+	_rush_alert_lbl.add_theme_color_override("font_color", Color(0.36, 0.96, 0.52))
+	_rush_alert_lbl.modulate.a = 1.0
+	_shake_amount = 11.0
+	_animate_door(0.0, 0.14)
+	AudioManager.play_door_slam()
+
+
+func clear_rush_threat() -> void:
+	_rush_active = false
+	_rush_blocked = false
+	_rush_kind = ""
+	_rush_alert_lbl.visible = false
+	_rush_alert_lbl.add_theme_color_override("font_color", Color(1.0, 0.26, 0.20))
 
 
 func set_inspect_zoom(enabled: bool) -> void:
@@ -422,6 +479,58 @@ func _draw_station_background() -> void:
 
 	if _blast_flash > 0.02:
 		c.draw_rect(Rect2(0, 0, w, h), Color(1.0, 0.88, 0.64, _blast_flash * 0.74))
+
+	# === AMEAÇA CORRENDO PARA INVADIR A PORTA (INVASOR / CACHORRO / RATO RADIOATIVO) ===
+	if (_rush_active or _rush_blocked) and _rush_kind != "":
+		_draw_rush_entity(c, w, h)
+
+
+func _draw_rush_entity(c: Control, w: float, h: float) -> void:
+	var p: float = _rush_progress
+	var cx: float = w * 0.5 + sin(_time * 22.0) * 8.0 * p
+	if _rush_kind == "invader":
+		var sc: float = lerpf(0.28, 1.32, p)
+		var feet_y: float = lerpf(h * 0.58, h * 1.10, p)
+		var bob: float = absf(sin(_time * 18.0)) * -14.0 * sc
+		var col := Color(0.08, 0.06, 0.06)
+		c.draw_circle(Vector2(cx, feet_y - 210.0 * sc + bob), 28.0 * sc, col)
+		c.draw_rect(Rect2(cx - 42.0 * sc, feet_y - 182.0 * sc + bob, 84.0 * sc, 110.0 * sc), Color(0.14, 0.08, 0.07))
+		c.draw_rect(Rect2(cx - 32.0 * sc, feet_y - 72.0 * sc, 24.0 * sc, 72.0 * sc), col)
+		c.draw_rect(Rect2(cx + 8.0 * sc, feet_y - 72.0 * sc, 24.0 * sc, 72.0 * sc), col)
+		# Olhos hostis vermelhos + pé-de-cabra erguido!
+		c.draw_circle(Vector2(cx - 9.0 * sc, feet_y - 214.0 * sc + bob), 3.5 * sc, Color(1.0, 0.25, 0.18))
+		c.draw_circle(Vector2(cx + 9.0 * sc, feet_y - 214.0 * sc + bob), 3.5 * sc, Color(1.0, 0.25, 0.18))
+		c.draw_line(Vector2(cx + 38.0 * sc, feet_y - 165.0 * sc + bob), Vector2(cx + 76.0 * sc, feet_y - 245.0 * sc + bob), Color(0.55, 0.52, 0.48), 7.0 * sc)
+	elif _rush_kind == "rad_dog":
+		var sc: float = lerpf(0.25, 1.28, p)
+		var gy: float = lerpf(h * 0.62, h * 0.96, p)
+		var leap: float = absf(sin(_time * 16.0)) * -18.0 * sc
+		# Corpo magro e raivoso de cachorro radioativo + aura verde tóxica
+		c.draw_circle(Vector2(cx, gy - 46.0 * sc + leap), 42.0 * sc, Color(0.32, 0.95, 0.26, 0.18))
+		c.draw_rect(Rect2(cx - 52.0 * sc, gy - 68.0 * sc + leap, 104.0 * sc, 36.0 * sc), Color(0.18, 0.20, 0.14))
+		c.draw_circle(Vector2(cx, gy - 66.0 * sc + leap), 26.0 * sc, Color(0.20, 0.22, 0.15))
+		# Orelhas pontudas + olhos verde-neon + dentes
+		c.draw_colored_polygon(PackedVector2Array([Vector2(cx - 22.0 * sc, gy - 82.0 * sc + leap), Vector2(cx - 10.0 * sc, gy - 82.0 * sc + leap), Vector2(cx - 24.0 * sc, gy - 108.0 * sc + leap)]), Color(0.14, 0.16, 0.12))
+		c.draw_colored_polygon(PackedVector2Array([Vector2(cx + 22.0 * sc, gy - 82.0 * sc + leap), Vector2(cx + 10.0 * sc, gy - 82.0 * sc + leap), Vector2(cx + 24.0 * sc, gy - 108.0 * sc + leap)]), Color(0.14, 0.16, 0.12))
+		c.draw_circle(Vector2(cx - 9.0 * sc, gy - 72.0 * sc + leap), 4.0 * sc, Color(0.45, 1.0, 0.30))
+		c.draw_circle(Vector2(cx + 9.0 * sc, gy - 72.0 * sc + leap), 4.0 * sc, Color(0.45, 1.0, 0.30))
+		c.draw_rect(Rect2(cx - 12.0 * sc, gy - 54.0 * sc + leap, 24.0 * sc, 10.0 * sc), Color(0.88, 0.92, 0.80))
+		# Pernas saltando
+		c.draw_rect(Rect2(cx - 42.0 * sc, gy - 34.0 * sc, 14.0 * sc, 34.0 * sc), Color(0.14, 0.15, 0.10))
+		c.draw_rect(Rect2(cx + 28.0 * sc, gy - 34.0 * sc, 14.0 * sc, 34.0 * sc), Color(0.14, 0.15, 0.10))
+	else:
+		# Rato Radioativo Gigante correndo rente ao chão!
+		var sc: float = lerpf(0.25, 1.30, p)
+		var gy: float = lerpf(h * 0.64, h * 0.97, p)
+		var scurry: float = sin(_time * 24.0) * 10.0 * sc
+		c.draw_circle(Vector2(cx + scurry, gy - 26.0 * sc), 34.0 * sc, Color(0.42, 0.98, 0.28, 0.20))
+		c.draw_circle(Vector2(cx + scurry, gy - 24.0 * sc), 28.0 * sc, Color(0.22, 0.24, 0.18))
+		c.draw_circle(Vector2(cx + scurry - 18.0 * sc, gy - 44.0 * sc), 9.0 * sc, Color(0.32, 0.26, 0.24))
+		c.draw_circle(Vector2(cx + scurry + 18.0 * sc, gy - 44.0 * sc), 9.0 * sc, Color(0.32, 0.26, 0.24))
+		c.draw_circle(Vector2(cx + scurry - 8.0 * sc, gy - 28.0 * sc), 3.8 * sc, Color(0.55, 1.0, 0.32))
+		c.draw_circle(Vector2(cx + scurry + 8.0 * sc, gy - 28.0 * sc), 3.8 * sc, Color(0.55, 1.0, 0.32))
+		# Cauda longa serpenteando
+		c.draw_line(Vector2(cx + scurry + 24.0 * sc, gy - 14.0 * sc), Vector2(cx + scurry + 68.0 * sc, gy - 24.0 * sc + sin(_time * 20.0) * 8.0), Color(0.48, 0.34, 0.32), 5.0 * sc)
 
 
 func _draw_wagon_door_and_frame() -> void:

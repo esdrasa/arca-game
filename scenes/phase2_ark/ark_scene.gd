@@ -25,7 +25,7 @@ var _awaiting_decision: bool = false
 func _ready() -> void:
 	if GameState.approved_residents.is_empty():
 		var defaults := CandidatesFactory.create_mvp_candidates()
-		for i in range(mini(10, defaults.size())):
+		for i in range(mini(8, defaults.size())):
 			GameState.approve_resident(defaults[i])
 
 	_setup_world()
@@ -51,9 +51,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_2:
 				_focus_on_room("medbay")
 			KEY_3:
-				_focus_on_room("reactor")
+				_focus_on_room("command")
 			KEY_4:
+				_focus_on_room("reactor")
+			KEY_5:
 				_focus_on_room("cafeteria")
+			KEY_6:
+				_focus_on_room("hydroponics")
 
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var world_pos: Vector2 = get_global_mouse_position()
@@ -74,8 +78,8 @@ func _setup_world() -> void:
 
 
 func _spawn_residents() -> void:
-	# Distribui até 12 moradores confortavelmente nas 4 salas (espaçamento dinâmico por sala)
-	var by_room: Dictionary = {"lab": [], "medbay": [], "reactor": [], "cafeteria": []}
+	# Distribui os moradores confortavelmente pelas 6 salas da Arca
+	var by_room: Dictionary = {"lab": [], "medbay": [], "command": [], "reactor": [], "cafeteria": [], "hydroponics": []}
 	for r: ResidentData in GameState.approved_residents:
 		var room_id: String = r.preferred_room
 		if not by_room.has(room_id):
@@ -123,14 +127,16 @@ func _build_hud() -> void:
 	_hud_layer.add_child(bot_bar)
 
 	var room_btns: Array = [
-		["0: GERAL", "", 18, 104],
-		["1: LAB", "lab", 130, 92],
-		["2: ENFERM.", "medbay", 230, 112],
-		["3: REATOR", "reactor", 350, 112],
-		["4: REFEIT.", "cafeteria", 470, 112]
+		["0:GERAL", "", 14, 78],
+		["1:LAB", "lab", 96, 66],
+		["2:ENF", "medbay", 166, 66],
+		["3:CMD", "command", 236, 70],
+		["4:REAT", "reactor", 310, 74],
+		["5:REF", "cafeteria", 388, 68],
+		["6:EST", "hydroponics", 460, 68]
 	]
 	for item in room_btns:
-		var btn := _make_button(String(item[0]), Vector2(float(item[2]), 664), Vector2(float(item[3]), 42), Color(0.16, 0.19, 0.20), 14)
+		var btn := _make_button(String(item[0]), Vector2(float(item[2]), 664), Vector2(float(item[3]), 42), Color(0.16, 0.19, 0.20), 13)
 		var target_room: String = String(item[1])
 		btn.pressed.connect(func() -> void:
 			if _awaiting_decision:
@@ -143,8 +149,8 @@ func _build_hud() -> void:
 		_hud_layer.add_child(btn)
 
 	_status_banner = Label.new()
-	_status_banner.position = Vector2(598, 672)
-	_status_banner.size = Vector2(424, 26)
+	_status_banner.position = Vector2(538, 672)
+	_status_banner.size = Vector2(488, 26)
 	_status_banner.add_theme_font_size_override("font_size", 15)
 	_status_banner.add_theme_color_override("font_color", Color(0.95, 0.84, 0.45))
 	_status_banner.text = "Clique em uma sala para dar zoom"
@@ -242,8 +248,38 @@ func _trigger_cycle_event() -> void:
 	else:
 		_cross_section.emergency_room_id = ""
 
+	# Movimenta os moradores entre as 6 salas de acordo com o ato/crise atual!
+	_relocate_residents_for_event(_current_event)
+
 	_focus_on_room(_current_event.room_id, true)
 	_show_event_panel(_current_event)
+
+
+func _relocate_residents_for_event(ev: ArkEvent) -> void:
+	var target_room: String = ev.room_id
+	var bounds: Vector2 = _cross_section.get_room_walk_bounds(target_room)
+	var floor_y: float = _cross_section.get_room_floor_y(target_room)
+	var moved_count: int = 0
+
+	for actor: ResidentActor in _actors:
+		if actor.data == null or not actor.data.alive:
+			continue
+		var should_move: bool = false
+		if ev.id in ["despot_rise_1", "despot_rise_2", "political_privileges", "final_vote"]:
+			# Atos políticos/assembleias reúnem vários moradores na sala do ato!
+			should_move = (moved_count < 4)
+		elif ev.id == "secret_marrow_cure":
+			should_move = actor.data.profession_tag == "medic" or actor.data.has_trait("terminal_illness") or actor.data.has_trait("bone_marrow_match")
+		elif not ev.minigame_specialist_tags.is_empty():
+			should_move = ev.minigame_specialist_tags.has(actor.data.profession_tag) or actor.data.has_trait("spy")
+		elif moved_count < 2:
+			should_move = true
+
+		if should_move and actor.assigned_room != target_room:
+			var tx: float = lerpf(bounds.x + 20.0, bounds.y - 20.0, fmod(0.22 + float(moved_count) * 0.23, 0.92))
+			var shaft: float = _cross_section.get_nearest_shaft_x(actor.position.x)
+			actor.migrate_to_room(target_room, Vector2(tx, floor_y), bounds, shaft)
+			moved_count += 1
 
 
 func _find_specialist_for(tags: Array[String]) -> ResidentData:
@@ -339,6 +375,13 @@ func _apply_event_resolution(opt: Dictionary) -> void:
 			GameState.spies_exposed += 1
 
 	if bool(opt.get("comforts_daughter", false)):
+		var fam := GameState.get_first_by_trait("terminal_illness")
+		if fam != null:
+			fam.daughter_comforted = true
+
+	if bool(opt.get("cures_child", false)):
+		GameState.child_cured = true
+		GameState.marrow_donor_name = String(opt.get("donor_name", "um doador compatível"))
 		var fam := GameState.get_first_by_trait("terminal_illness")
 		if fam != null:
 			fam.daughter_comforted = true

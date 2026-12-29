@@ -5,7 +5,47 @@ extends RefCounted
 ## Combina 20 arquétipos escritos à mão + 10+ arquétipos variados com nomes/idades/dilemas
 ## aleatórios e ameaças ocultas (espiões, contaminados, falsos positivos) sorteadas a cada partida!
 
-const RUN_QUEUE_SIZE: int = 30
+const RUN_QUEUE_SIZE: int = 36
+
+
+static func create_station_stops() -> Array[Dictionary]:
+	## Gera 36 ESTAÇÕES ao longo dos trilhos (cada estação pode ter 1 ou 2 pessoas
+	## e ocasionalmente um INVASOR ou CACHORRO/RATO RADIOATIVO investindo contra a porta!).
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+
+	var all_people: Array[ResidentData] = create_mvp_candidates()
+	var stops: Array[Dictionary] = []
+	var p_idx: int = 0
+
+	for st in range(RUN_QUEUE_SIZE):
+		var stop: Dictionary = {
+			"station_num": st + 1,
+			"people": [],
+			"rush_threat": "" # "", "invader", "rad_dog", "rad_rat"
+		}
+
+		# Em ~18% das estações (a partir da estação 3), risco de invasor ou animal radioativo!
+		if st >= 2 and rng.randf() < 0.20:
+			var roll: float = rng.randf()
+			if roll < 0.48:
+				stop["rush_threat"] = "invader"
+			elif roll < 0.76:
+				stop["rush_threat"] = "rad_dog"
+			else:
+				stop["rush_threat"] = "rad_rat"
+
+		# 1 ou 2 civis normais esperando nesta estação (para o jogador decidir se aceita mais de um!)
+		var count: int = 2 if (rng.randf() < 0.36 and p_idx + 1 < all_people.size()) else 1
+		for k in range(count):
+			if p_idx < all_people.size():
+				(stop["people"] as Array).append(all_people[p_idx])
+				p_idx += 1
+		if (stop["people"] as Array).is_empty() and not all_people.is_empty():
+			(stop["people"] as Array).append(all_people[st % all_people.size()])
+
+		stops.append(stop)
+	return stops
 
 
 static func create_mvp_candidates() -> Array[ResidentData]:
@@ -13,20 +53,35 @@ static func create_mvp_candidates() -> Array[ResidentData]:
 	rng.randomize()
 
 	var pool: Array[ResidentData] = _build_core_pool(rng)
-	# Completa o pool com mais 12 sobreviventes procedurais distintos até atingir 30+ candidatos!
 	var extras: Array[ResidentData] = _build_extra_station_survivors(rng)
 	for e: ResidentData in extras:
 		pool.append(e)
+	var procedural: Array[ResidentData] = _build_procedural_civilians(rng, 20)
+	for pr: ResidentData in procedural:
+		pool.append(pr)
 
 	_shuffle_array(pool, rng)
 
 	var queue: Array[ResidentData] = []
-	for i in range(mini(RUN_QUEUE_SIZE, pool.size())):
+	for i in range(mini(48, pool.size())):
 		queue.append(pool[i])
 
 	_inject_random_threats(queue, rng)
 	_assign_visual_signs(queue, rng)
+	_assign_bone_marrow_donors(queue, rng)
 	return queue
+
+
+static func _assign_bone_marrow_donors(queue: Array[ResidentData], rng: RandomNumberGenerator) -> void:
+	## Escolhe 3–4 pessoas aleatórias (não contaminadas e não a criança) com medula óssea compatível
+	## para possibilitar o FINAL SECRETO da cura da criança se houver Médica na Fase 2!
+	var eligible: Array[ResidentData] = []
+	for r: ResidentData in queue:
+		if not r.has_trait("terminal_illness") and not r.has_trait("contaminated") and r.profession_tag != "medic":
+			eligible.append(r)
+	_shuffle_array(eligible, rng)
+	for i in range(mini(4, eligible.size())):
+		eligible[i].hidden_traits.append("bone_marrow_match")
 
 
 static func _inject_random_threats(queue: Array[ResidentData], rng: RandomNumberGenerator) -> void:
@@ -265,7 +320,7 @@ static func _build_core_pool(rng: RandomNumberGenerator) -> Array[ResidentData]:
 		"Comida enlatada acaba. Eu sei cultivar algas e purificar água em ciclo fechado.",
 		"Trouxe sementes criogênicas na bolsa. Sem agricultura interna, a Arca morre de fome.",
 		"DOSSIÊ: Especialista em ecossistemas fechados e purificação biológica.",
-		[], 0, "lab", false,
+		[], 0, "hydroponics", false,
 		Color(0.78, 0.60, 0.48), Color(0.22, 0.14, 0.10), Color(0.28, 0.42, 0.30), Color(0.68, 0.88, 0.38),
 		false, false, false
 	))
@@ -409,6 +464,46 @@ static func _build_extra_station_survivors(rng: RandomNumberGenerator) -> Array[
 			String(t[5]), String(t[6]), float(t[7]), String(t[8]), String(t[9]), String(t[10]),
 			traits, bribe, String(t[11]), false,
 			t[12], t[13], t[14], t[15], bool(t[16]), bool(t[17]), bool(t[18])
+		))
+	return out
+
+
+static func _build_procedural_civilians(rng: RandomNumberGenerator, count: int) -> Array[ResidentData]:
+	var first_names: Array[String] = ["André", "Luana", "Fábio", "Sérgio", "Renata", "Diego", "Patrícia", "Gustavo", "Vanessa", "Márcio", "Tatiane", "Igor", "Aline", "Rodrigo", "Eliane", "Henrique", "Natália", "César", "Bianca", "Wagner"]
+	var last_names: Array[String] = ["Moraes", "Teixeira", "Cardoso", "Barros", "Freitas", "Cunha", "Peixoto", "Ramos", "Azevedo", "Nunes", "Pires", "Gomes", "Farias", "Borges", "Melo", "Rocha", "Siqueira", "Vargas", "Lopes", "Campos"]
+	var roles: Array = [
+		["Eletricista Industrial", "engineer", "reactor"],
+		["Botânico Urbano", "biologist", "hydroponics"],
+		["Socorrista SAMU", "medic", "medbay"],
+		["Analista de Sistemas", "computer_scientist", "lab"],
+		["Professor de Música", "artist", "cafeteria"],
+		["Controlador de Tráfego", "citizen", "command"],
+		["Operador de Caldeira", "engineer", "reactor"],
+		["Técnico Agrícola", "biologist", "hydroponics"],
+		["Arquivista Civil", "citizen", "command"],
+		["Fisioterapeuta", "medic", "medbay"]
+	]
+	var factions: Array[String] = ["Independente", "Povo Livre", "Tecnocratas", "Partido Central"]
+	var docs: Array[String] = ["VÁLIDO", "VÁLIDO", "VÁLIDO", "RASURADO", "SELO VENCIDO"]
+	var out: Array[ResidentData] = []
+	for i in range(count):
+		var fn: String = first_names[i % first_names.size()]
+		var ln: String = last_names[(i * 7 + rng.randi_range(0, 5)) % last_names.size()]
+		var role: Array = roles[i % roles.size()]
+		var fac: String = factions[rng.randi_range(0, factions.size() - 1)]
+		var doc: String = docs[rng.randi_range(0, docs.size() - 1)]
+		out.append(_make(
+			"civ_%d" % i, "%s %s" % [fn, ln], rng.randi_range(22, 58), String(role[0]), String(role[1]),
+			fac, doc, snappedf(rng.randf_range(0.1, 0.9), 0.1),
+			"Por favor, a Arca da cidade caiu! Sou %s e posso ajudar a manter tudo vivo." % String(role[0]),
+			"Saí correndo assim que ouvi o primeiro estrondo. Não tenho nada a esconder, oficial.",
+			"DOSSIÊ: Cadastro civil regular (%s). Sem alerta criminal prévio." % String(role[0]),
+			[], 0, String(role[2]), false,
+			Color(rng.randf_range(0.66, 0.88), rng.randf_range(0.48, 0.72), rng.randf_range(0.36, 0.60)),
+			Color(rng.randf_range(0.10, 0.50), rng.randf_range(0.08, 0.36), rng.randf_range(0.08, 0.28)),
+			Color(rng.randf_range(0.18, 0.54), rng.randf_range(0.18, 0.50), rng.randf_range(0.20, 0.52)),
+			Color(rng.randf_range(0.55, 0.92), rng.randf_range(0.45, 0.82), rng.randf_range(0.22, 0.60)),
+			rng.randf() < 0.35, rng.randf() < 0.20, false
 		))
 	return out
 

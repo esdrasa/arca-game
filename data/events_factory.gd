@@ -6,6 +6,11 @@ extends RefCounted
 ## - Dilemas políticos e emocionais profundos (Pai & Filha, Déspota estilo Duna, Senador, etc.)
 
 static func get_event_for_cycle(cycle: int) -> ArkEvent:
+	# EVENTO SECRETO: Cura da Criança Doente (se tiver Criança + Médica + Doador Aleatório de Medula Compatível!)
+	if cycle >= 3 and not GameState.child_cured and not GameState.triggered_event_ids.has("secret_marrow_cure"):
+		if GameState.has_active_trait("terminal_illness") and GameState.has_profession("medic") and GameState.has_active_trait("bone_marrow_match"):
+			return _event_secret_marrow_cure()
+
 	# EVENTO RARO SOBRENATURAL: se a Assombração despertou (ex.: após uma morte na Arca!)
 	if GameState.haunting_active and not GameState.haunting_pacified and not GameState.triggered_event_ids.has("haunting_manifestation"):
 		if cycle >= 3:
@@ -208,8 +213,8 @@ static func _event_radiation_outbreak() -> ArkEvent:
 static func _event_water_filter() -> ArkEvent:
 	var ev := ArkEvent.new()
 	ev.id = "water_filter"
-	ev.title = "☢ FILTRO DE ÁGUA & AR SATURADO"
-	ev.room_id = "lab"
+	ev.title = "☢ ESTUFA HIDROPÔNICA & FILTROS"
+	ev.room_id = "hydroponics"
 	ev.is_emergency = true
 	ev.description = "As membranas de purificação atingiram pressão crítica! Estabilize as 3 válvulas na zona verde para purificar o sistema."
 	ev.minigame_type = "valves"
@@ -363,7 +368,7 @@ static func _event_radio_signal() -> ArkEvent:
 	var ev := ArkEvent.new()
 	ev.id = "radio_signal"
 	ev.title = "SINAL DE OUTRA ARCA"
-	ev.room_id = "lab"
+	ev.room_id = "command"
 	ev.is_emergency = false
 	ev.description = "O receptor captou outra Arca compacta pedindo coordenadas e troca de remédios quando as rampas abrirem."
 	ev.options = [
@@ -396,7 +401,7 @@ static func _event_final_vote() -> ArkEvent:
 	var ev := ArkEvent.new()
 	ev.id = "final_vote"
 	ev.title = "CONTAGEM PARA A ABERTURA"
-	ev.room_id = "medbay"
+	ev.room_id = "command"
 	ev.is_emergency = false
 	ev.description = "Os sensores externos confirmam a queda da radiação! A rampa hidráulica da Arca está pronta para descer."
 	ev.options = [
@@ -461,6 +466,43 @@ static func _event_haunting_manifestation() -> ArkEvent:
 			"delta_power": -28, "delta_supplies": -14, "delta_morale": -22, "delta_politics": -10, "delta_contamination": 0,
 			"auth_delta": 1, "demo_delta": 0, "despot_delta": 0, "exposes_spy": false, "pacifies_haunting": true,
 			"outcome": "Os holofotes queimaram boa parte da reserva elétrica, mas os sussurros cessaram."
+		}
+	]
+	return ev
+
+
+static func _event_secret_marrow_cure() -> ArkEvent:
+	var ev := ArkEvent.new()
+	ev.id = "secret_marrow_cure"
+	ev.title = "★ DESCOBERTA GENÉTICA: MEDULA COMPATÍVEL!"
+	ev.room_id = "medbay"
+	ev.is_emergency = false
+	var medic := GameState.get_first_by_profession("medic")
+	var donor := GameState.get_first_by_trait("bone_marrow_match")
+	var fam := GameState.get_first_by_trait("terminal_illness")
+	var med_name: String = medic.display_name if medic != null else "A médica"
+	var donor_name: String = donor.display_name if donor != null else "um morador"
+	var child_name: String = fam.display_name if fam != null else "a criança"
+	ev.description = "%s cruzou os exames de sangue da Arca e descobriu um milagre: %s tem medula óssea 100%% compatível com %s! Um transplante de emergência pode salvá-la definitivamente." % [med_name, donor_name, child_name]
+	ev.minigame_type = "valves"
+	ev.minigame_specialist_tags = ["medic"]
+	ev.minigame_success = {
+		"delta_power": -6, "delta_supplies": -8, "delta_morale": 30, "delta_politics": 18, "delta_contamination": 0,
+		"cures_child": true,
+		"donor_name": donor_name,
+		"outcome": "MILAGRE NA ENFERMARIA! O transplante de medula foi um sucesso — a criança está CURADA!"
+	}
+	ev.minigame_fail = {
+		"delta_power": -8, "delta_supplies": -10, "delta_morale": -12, "delta_politics": -4, "delta_contamination": 0,
+		"outcome": "A pressão cirúrgica oscilou e o procedimento precisou ser interrompido por segurança."
+	}
+	ev.options = [
+		{
+			"label": "Adiar a cirurgia para poupar medicamentos (-10 Moral)",
+			"required_professions": [],
+			"delta_power": 0, "delta_supplies": 0, "delta_morale": -10, "delta_politics": -6, "delta_contamination": 0,
+			"auth_delta": 1, "demo_delta": 0, "despot_delta": 0, "exposes_spy": false,
+			"outcome": "Você escolheu não arriscar os estoques médicos."
 		}
 	]
 	return ev

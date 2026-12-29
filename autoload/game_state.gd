@@ -3,8 +3,8 @@ extends Node
 ## Estado persistente entre Fase 1 (Trilho / Portões), Fase 2 (Confinamento) e Fase 3 (Abertura / Derrota).
 ## Inclui dificuldade punitiva, mortes reais de moradores e sistema sobrenatural raro (Assombração).
 
-const MAX_ARK_SLOTS: int = 12
-const TOTAL_STATIONS: int = 30
+const MAX_ARK_SLOTS: int = 8
+const TOTAL_STATIONS: int = 36
 const TOTAL_CYCLES: int = 6
 
 var approved_residents: Array[ResidentData] = []
@@ -34,6 +34,8 @@ var haunting_active: bool = false
 var haunting_pacified: bool = false
 var haunting_defeat: bool = false
 var empty_ark_defeat: bool = false
+var child_cured: bool = false
+var marrow_donor_name: String = ""
 var defeat_reason: String = ""
 
 var _rng := RandomNumberGenerator.new()
@@ -65,6 +67,8 @@ func reset_run() -> void:
 	haunting_pacified = false
 	haunting_defeat = false
 	empty_ark_defeat = false
+	child_cured = false
+	marrow_donor_name = ""
 	defeat_reason = ""
 	EventBus.resources_changed.emit()
 
@@ -85,7 +89,9 @@ func approve_resident(resident: ResidentData) -> bool:
 		despot_influence += 2
 	if resident.has_trait("terminal_illness"):
 		morale = clampi(morale + 5, 0, 100)
-		supplies = clampi(supplies - 6, 0, 100)
+		# Criança doente consome mais recursos médicos/aquecimento logo na entrada!
+		supplies = clampi(supplies - 10, 0, 100)
+		power = clampi(power - 4, 0, 100)
 	EventBus.resources_changed.emit()
 	return true
 
@@ -130,6 +136,10 @@ func apply_cycle_upkeep() -> void:
 		pol_delta -= 7
 	if has_active_trait("future_despot"):
 		despot_influence += 1
+	if has_active_trait("terminal_illness") and not child_cured:
+		# Criança doente exige cuidado contínuo pesado até ser curada!
+		s_loss -= 6
+		p_loss -= 4
 	if haunting_active and not haunting_pacified:
 		m_delta -= 10
 
@@ -285,56 +295,84 @@ func evaluate_defeat() -> Dictionary:
 
 
 func evaluate_ending() -> Dictionary:
+	# FINAL SECRETO: A criança doente foi curada via transplante de medula compatível!
+	if child_cured and has_active_trait("terminal_illness"):
+		return {
+			"id": "secret_cure",
+			"cinematic_mode": "secret_cure",
+			"title": "FINAL SECRETO: O MILAGRE DA ARCA #04",
+			"subtitle": "A ciência e a compaixão venceram até o impossível.",
+			"color": Color(0.45, 0.98, 0.82),
+			"sky_tint": Color(0.98, 0.92, 0.80),
+			"summary": "Graças à médica especialista e à medula compatível de %s, a criança sobreviveu à doença terminal. Quando a rampa da Arca desce diante do novo amanhecer, ela corre livre na frente de todos — prova viva de que valeu a pena não perder a humanidade." % (marrow_donor_name if marrow_donor_name != "" else "um doador compatível")
+		}
+	# FINAL SOMBRIO: Mundo com Zumbis / Mutantes Radioativos (alta radiação interna ou saída sem controle biológico!)
+	if internal_contamination >= 45:
+		return {
+			"id": "radioactive_zombies",
+			"cinematic_mode": "zombies",
+			"title": "MUNDO DOS MUTANTES RADIOATIVOS",
+			"subtitle": "A radiação não matou tudo lá fora... ela transformou.",
+			"color": Color(0.60, 0.96, 0.32),
+			"sky_tint": Color(0.42, 0.62, 0.34),
+			"summary": "Quando a rampa hidráulica desce sob uma neblina esverdeada, figuras cambaleantes e deformadas pela radiação avançam pela costa. Vocês sobreviveram ao bunker — mas o mundo lá fora pertence agora aos infectados."
+		}
 	if has_active_trait("future_despot") and despot_influence >= 5:
 		return {
 			"id": "dune_despot",
+			"cinematic_mode": "destroyed",
 			"title": "O IMPÉRIO DO MESSIAS",
 			"subtitle": "O salvador carismático tornou-se um déspota absoluto.",
 			"color": Color(0.96, 0.68, 0.22),
-			"sky_tint": Color(0.75, 0.50, 0.22),
-			"summary": "Daniel Valen começou unindo os desesperados com esperança — e terminou venerado como profeta incontestável. Quando a rampa da Arca desce, o Novo Mundo nasce ajoelhado sob sua cruzada."
+			"sky_tint": Color(0.75, 0.44, 0.24),
+			"summary": "Daniel Valen começou unindo os desesperados com esperança — e terminou venerado como profeta incontestável. Sobre um mundo em ruínas e cinzas, a Arca marcha ajoelhada sob sua cruzada."
 		}
 	if haunting_pacified:
 		return {
 			"id": "reborn_republic",
+			"cinematic_mode": "hope_dawn",
 			"title": "A LUZ QUE ACALMOU A SOMBRA",
 			"subtitle": "Final Raro — A compaixão salvou a Arca do impossível.",
 			"color": Color(0.58, 0.92, 0.98),
 			"sky_tint": Color(0.94, 0.90, 0.82),
-			"summary": "Mesmo quando algo inexplicável despertou na escuridão do bunker, a inocência da criança que você salvou no trilho guiou a presença para a paz. A rampa desce sob um amanhecer silencioso e limpo."
+			"summary": "Mesmo quando algo inexplicável despertou na escuridão do bunker, a inocência da criança que você salvou nos trilhos guiou a presença para a paz. A rampa desce sob um amanhecer silencioso."
 		}
 	if has_active_trait("spy") and spies_exposed == 0 and political_stability < 40:
 		return {
 			"id": "spy_coup",
+			"cinematic_mode": "destroyed",
 			"title": "GOLPE DOS INFILTRADOS",
 			"subtitle": "Você sobreviveu às bombas, mas perdeu o comando.",
 			"color": Color(0.92, 0.52, 0.25),
-			"sky_tint": Color(0.48, 0.36, 0.28),
-			"summary": "Espiões tomaram a Sala de Controle semanas antes da abertura. A rampa da Arca baixa sob uma nova bandeira."
+			"sky_tint": Color(0.48, 0.34, 0.26),
+			"summary": "Espiões tomaram a Sala de Comando antes da abertura. A rampa da Arca baixa diante de um horizonte devastado sob uma nova bandeira."
 		}
 	if authoritarian_score > democratic_score + 1:
 		return {
 			"id": "police_state",
-			"title": "ESTADO POLICIAL DO BUNKER",
-			"subtitle": "Sobrevivência garantida pela força e vigilância.",
+			"cinematic_mode": "destroyed",
+			"title": "ESTADO POLICIAL DAS CINZAS",
+			"subtitle": "Um mundo destruído governado pela força e vigilância.",
 			"color": Color(0.84, 0.72, 0.32),
-			"sky_tint": Color(0.55, 0.52, 0.45),
-			"summary": "A Arca resistiu sob toques de recolher, censura e medo. Ao pisar fora da rampa blindada, os sobreviventes carregam a disciplina — e as cicatrizes — do regime."
+			"sky_tint": Color(0.52, 0.46, 0.40),
+			"summary": "A Arca resistiu sob toques de recolher e censura. Ao pisar fora da rampa blindada diante das ruínas fumegantes, os sobreviventes carregam as cicatrizes do regime."
 		}
-	if (has_profession("nuclear_scientist") or has_profession("computer_scientist")) and has_profession("artist") and morale >= 55:
+	if (has_profession("nuclear_scientist") or has_profession("computer_scientist")) and has_profession("artist") and morale >= 52:
 		return {
 			"id": "reborn_republic",
-			"title": "REPÚBLICA RENASCIDA",
-			"subtitle": "Ciência para reconstruir, compaixão para continuar humanos.",
+			"cinematic_mode": "hope_dawn",
+			"title": "NOVO AMANHECER",
+			"subtitle": "Um mundo ferido, mas com esperança real de renascer.",
 			"color": Color(0.38, 0.92, 0.74),
-			"sky_tint": Color(0.92, 0.86, 0.74),
-			"summary": "Equilibrando técnica, medicina e humanidade, sua pequena Arca atravessou a tempestade. Quando a rampa desce diante do horizonte ao amanhecer, um novo começo respira."
+			"sky_tint": Color(0.94, 0.86, 0.74),
+			"summary": "Equilibrando técnica, medicina e humanidade, sua pequena Arca atravessou a tempestade. Entre as ruínas ao longe, o sol rompe as nuvens de cinza — a humanidade tem uma segunda chance."
 		}
 	return {
 		"id": "ash_survivors",
+		"cinematic_mode": "hope_dawn",
 		"title": "SOBREVIVENTES DAS CINZAS",
-		"subtitle": "Cicatrizes fundas, mas a humanidade sobreviveu.",
+		"subtitle": "O mundo está em ruínas, mas a chama ainda vive.",
 		"color": Color(0.68, 0.84, 0.96),
-		"sky_tint": Color(0.76, 0.78, 0.82),
-		"summary": "Entre dilemas morais, perdas e alianças imperfeitas, vocês resistiram até a abertura da Arca. A rampa toca o solo úmido do Novo Mundo."
+		"sky_tint": Color(0.76, 0.78, 0.80),
+		"summary": "Entre dilemas morais, perdas e alianças imperfeitas, vocês resistiram até a abertura da Arca. A rampa toca o solo cinzento do Novo Mundo."
 	}

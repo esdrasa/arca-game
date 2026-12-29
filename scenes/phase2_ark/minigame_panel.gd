@@ -138,11 +138,11 @@ func start_minigame(kind: String, has_specialist: bool, specialist_name: String)
 		c.queue_free()
 
 	if _has_specialist:
-		_assist_lbl.text = "★ ASSISTÊNCIA ATIVA: %s reduziu a dificuldade deste painel!" % _specialist_name
+		_assist_lbl.text = "★ MODO FÁCIL — %s está operando com você!" % _specialist_name
 		_assist_lbl.add_theme_color_override("font_color", Color(0.45, 0.94, 0.68))
 	else:
-		_assist_lbl.text = "⚠ Sem especialista desta área na Arca — operação manual de alto risco!"
-		_assist_lbl.add_theme_color_override("font_color", Color(0.96, 0.66, 0.30))
+		_assist_lbl.text = "⚠ MODO DIFÍCIL — Sem especialista na Arca! Pouco tempo e alta precisão!"
+		_assist_lbl.add_theme_color_override("font_color", Color(0.98, 0.42, 0.26))
 
 	match _kind:
 		"wires":
@@ -204,14 +204,15 @@ func _finish(success: bool, summary: String) -> void:
 # ==============================================================================
 func _setup_wires() -> void:
 	_title_lbl.text = "⚡ DESARME DO REATOR — CORTE DE FIOS"
-	_max_time = 24.0 if _has_specialist else 16.0
+	_max_time = 28.0 if _has_specialist else 13.5
 	_time_left = _max_time
 	_wire_strikes = 0
 
+	var wire_count: int = 4 if _has_specialist else 5
 	var palette: Array[String] = ["VERMELHO", "AZUL", "AMARELO", "BRANCO"]
 	_wire_colors.clear()
 	_wire_cut.clear()
-	for i in range(4):
+	for i in range(wire_count):
 		_wire_colors.append(palette[_rng.randi_range(0, palette.size() - 1)])
 		_wire_cut.append(false)
 
@@ -219,13 +220,12 @@ func _setup_wires() -> void:
 	_wire_serial = "ARC-%d%d" % [_rng.randi_range(1, 9), last_digit]
 	_wire_led_red = _rng.randf() < 0.5
 
-	# Regras reais estilo KTANE
 	var red_count: int = 0
 	var last_red: int = -1
 	var blue_count: int = 0
 	var first_blue: int = -1
 	var first_yellow: int = -1
-	for i in range(4):
+	for i in range(wire_count):
 		if _wire_colors[i] == "VERMELHO":
 			red_count += 1
 			last_red = i
@@ -247,10 +247,9 @@ func _setup_wires() -> void:
 		_wire_correct_idx = first_blue
 		rule_used = 3
 	else:
-		_wire_correct_idx = 2 # 3º fio
+		_wire_correct_idx = 2
 		rule_used = 4
 
-	# Esquerda: Cabeçalho Serial + LED + 4 botões de corte de fio
 	var info_lbl := Label.new()
 	info_lbl.position = Vector2(0, 0)
 	info_lbl.size = Vector2(270, 52)
@@ -265,10 +264,12 @@ func _setup_wires() -> void:
 		"AMARELO": Color(0.92, 0.78, 0.22),
 		"BRANCO": Color(0.84, 0.86, 0.88)
 	}
-	for i in range(4):
+	var step_y: float = 64.0 if wire_count == 5 else 74.0
+	var btn_h: float = 52.0 if wire_count == 5 else 56.0
+	for i in range(wire_count):
 		var c_name: String = _wire_colors[i]
 		var w_col: Color = color_map[c_name]
-		var btn := _make_btn("✂ CORTAR FIO #%d (%s)" % [i + 1, c_name], Vector2(0, 66 + i * 74), Vector2(262, 56), w_col.darkened(0.35), 15)
+		var btn := _make_btn("✂ CORTAR FIO #%d (%s)" % [i + 1, c_name], Vector2(0, 62 + i * step_y), Vector2(262, btn_h), w_col.darkened(0.35), 14)
 		btn.pressed.connect(_on_wire_cut.bind(i, btn))
 		_body.add_child(btn)
 
@@ -332,12 +333,12 @@ func _on_wire_cut(idx: int, btn: Button) -> void:
 # ==============================================================================
 func _setup_distributor() -> void:
 	_title_lbl.text = "⚙ CALIBRADOR DE ENERGIA (AMONG US)"
-	_max_time = 24.0 if _has_specialist else 18.0
+	_max_time = 28.0 if _has_specialist else 14.0
 	_time_left = _max_time
 	_dist_locked = [false, false, false]
 	_dist_current = 0
-	_dist_zone_half = 0.56 if _has_specialist else 0.36
-	var speed_mult: float = 0.72 if _has_specialist else 1.0
+	_dist_zone_half = 0.68 if _has_specialist else 0.26
+	var speed_mult: float = 0.55 if _has_specialist else 1.28
 	_dist_speeds = [2.4 * speed_mult, 3.1 * speed_mult, 3.8 * speed_mult]
 	_dist_angles = [_rng.randf_range(1.2, 5.0), _rng.randf_range(1.2, 5.0), _rng.randf_range(1.2, 5.0)]
 
@@ -421,9 +422,9 @@ func _on_distributor_lock_pressed() -> void:
 # ==============================================================================
 func _setup_reactor_seq() -> void:
 	_title_lbl.text = "💻 FIREWALL CENTRAL — SEQUÊNCIA 3×3"
-	_max_time = 30.0 if _has_specialist else 26.0
+	_max_time = 32.0 if _has_specialist else 22.0
 	_time_left = _max_time
-	_seq_target_len = 3 if _has_specialist else 4
+	_seq_target_len = 3 if _has_specialist else 5
 	_seq_round_len = 2
 	_seq_input_idx = 0
 	_seq_pattern.clear()
@@ -460,7 +461,7 @@ func _play_seq_demonstration() -> void:
 		var idx: int = _seq_pattern[step]
 		_highlight_seq_button(idx, Color(0.24, 0.88, 0.92))
 		AudioManager.play_data_beep(0.75 + float(idx) * 0.08)
-		await get_tree().create_timer(0.48 if _has_specialist else 0.36).timeout
+		await get_tree().create_timer(0.52 if _has_specialist else 0.25).timeout
 		if not _active or _kind != "reactor_seq":
 			return
 		_reset_seq_button(idx)
@@ -537,14 +538,14 @@ func _set_seq_buttons_disabled(dis: bool) -> void:
 # ==============================================================================
 func _setup_valves() -> void:
 	_title_lbl.text = "☢ VÁLVULAS DE PRESSÃO & FILTRAGEM"
-	_max_time = 26.0 if _has_specialist else 21.0
+	_max_time = 30.0 if _has_specialist else 18.0
 	_time_left = _max_time
-	_valve_safe_min = 34.0 if _has_specialist else 40.0
-	_valve_safe_max = 72.0 if _has_specialist else 66.0
-	_valve_hold_goal = 2.0 if _has_specialist else 2.8
+	_valve_safe_min = 30.0 if _has_specialist else 43.0
+	_valve_safe_max = 76.0 if _has_specialist else 61.0
+	_valve_hold_goal = 1.8 if _has_specialist else 3.2
 	_valve_hold_time = 0.0
 	_valve_vals = [18.0, 86.0, 20.0]
-	var mult: float = 0.65 if _has_specialist else 1.0
+	var mult: float = 0.45 if _has_specialist else 1.35
 	_valve_drifts = [-9.5 * mult, 10.5 * mult, -8.5 * mult]
 
 	_valve_canvas = Control.new()

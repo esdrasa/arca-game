@@ -28,8 +28,8 @@ const SLIDES: Array[Dictionary] = [
 	},
 	{
 		"tag": "PROTOCOLO DE EMERGÊNCIA — LINHA RESERVA #04",
-		"title": "30 ESTAÇÕES. 12 VAGAS. ZERO MARGEM.",
-		"text": "À frente nos trilhos existem 30 estações subterrâneas cheias de civis, especialistas, infiltrados e contaminados. Seu vagão comporta apenas 12 pessoas até a Arca Reserva #04.\nUse seu treinamento de inteligência. Cada segundo conta.",
+		"title": "36 ESTAÇÕES. 8 VAGAS. ZERO MARGEM.",
+		"text": "À frente nos trilhos existem 36 estações subterrâneas cheias de civis, invasores, animais radioativos e infiltrados. Seu vagão comporta apenas 8 sobreviventes até a Arca Reserva #04.\nSe as vagas lotarem, o trem parte direto para a porta da Arca.",
 		"duration": 6.5
 	}
 ]

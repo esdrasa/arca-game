@@ -92,6 +92,40 @@ func set_cinematic_walk(walking: bool, dir: float = 1.0) -> void:
 	_bubble_icon = ""
 
 
+func migrate_to_room(new_room: String, target_pos: Vector2, new_bounds: Vector2, shaft_x: float) -> void:
+	## Faz o personagem caminhar até o poço do elevador, mudar de andar/sala e assumir a nova sala!
+	if data != null and not data.alive:
+		return
+	if assigned_room == new_room:
+		return
+	assigned_room = new_room
+	walk_bounds = new_bounds
+	script_controlled = true
+	_state = AnimState.WALK
+	_bubble_icon = ""
+
+	var tw := create_tween()
+	var same_floor: bool = absf(position.y - target_pos.y) < 12.0
+	if same_floor:
+		_facing = signf(target_pos.x - position.x)
+		tw.tween_property(self, "position:x", target_pos.x, 1.15)
+	else:
+		# Vai até o elevador -> sobe/desce de andar -> caminha para a nova sala!
+		_facing = signf(shaft_x - position.x)
+		tw.tween_property(self, "position:x", shaft_x, 0.65)
+		tw.tween_property(self, "position:y", target_pos.y, 0.55)
+		tw.tween_callback(func() -> void:
+			_facing = signf(target_pos.x - position.x)
+		)
+		tw.tween_property(self, "position:x", target_pos.x, 0.65)
+
+	tw.finished.connect(func() -> void:
+		script_controlled = false
+		_target_x = target_pos.x
+		_pick_next_action()
+	)
+
+
 func _process(delta: float) -> void:
 	_anim_time += delta
 	if data != null and not data.alive:

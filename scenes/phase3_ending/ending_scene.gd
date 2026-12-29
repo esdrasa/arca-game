@@ -115,13 +115,40 @@ func _run_opening_sequence() -> void:
 	if _phase == 3:
 		return
 
-	# Etapa 2: Os sobreviventes escolhidos caminham para a borda da rampa olhando o Novo Mundo
+	# Etapa 2: Os sobreviventes escolhidos caminham na rampa (ou recuam diante dos zumbis radioativos!)
 	_phase = 2
+	var mode: String = String(_ending.get("cinematic_mode", "hope_dawn"))
 	var alive_count: int = _survivor_nodes.size()
 	if _survivor_nodes.is_empty():
 		_subtitle_label.text = "A RAMPA TOCA O SOLO... MAS NINGUÉM RESPONDE DO INTERIOR DA ARCA."
+	elif mode == "zombies":
+		AudioManager.play_alert()
+		_subtitle_label.text = "⚠ ALERTA BIOLÓGICO! MUTANTES RADIOATIVOS AVANÇAM PELA NEBLINA LÁ FORA!"
+		for i in range(alive_count):
+			var actor: ResidentActor = _survivor_nodes[i]
+			actor.visible = true
+			actor.position = Vector2(380.0 + float(i) * 76.0, 560.0)
+			actor.force_reaction(ResidentActor.AnimState.PANIC, "!", 5.0)
+	elif mode == "secret_cure":
+		_subtitle_label.text = "★ FINAL SECRETO: A CRIANÇA CURADA CORRE LIVRE SOB O NOVO AMANHECER!"
+		var spread: float = 600.0 / maxf(float(alive_count), 1.0)
+		for i in range(alive_count):
+			var actor: ResidentActor = _survivor_nodes[i]
+			actor.visible = true
+			actor.show_name_tag = true
+			var target_pos := Vector2(340.0 + spread * (float(i) + 0.5), 548.0 + float(i % 2) * 20.0)
+			var walk_tw := create_tween()
+			walk_tw.set_trans(Tween.TRANS_QUAD)
+			walk_tw.set_ease(Tween.EASE_OUT)
+			walk_tw.tween_property(actor, "position", target_pos, 1.9 + float(i) * 0.08)
+			walk_tw.finished.connect(func() -> void:
+				actor.force_reaction(ResidentActor.AnimState.ENTERTAIN, "♥", 6.0)
+			)
 	else:
-		_subtitle_label.text = "OS %d SOBREVIVENTES DA ARCA RESERVA #04 PISAM NO NOVO MUNDO." % alive_count
+		if mode == "destroyed":
+			_subtitle_label.text = "AS PORTAS SE ABREM DIANTE DE UM MUNDO EM RUÍNAS E CINZAS."
+		else:
+			_subtitle_label.text = "ENTRE AS RUÍNAS, UM NOVO AMANHECER ROMPE AS NUVENS — HÁ ESPERANÇA."
 		var per_row: int = ceili(float(alive_count) / 2.0) if alive_count > 6 else alive_count
 		var spread: float = 640.0 / maxf(float(per_row), 1.0)
 		for i in range(alive_count):
@@ -182,7 +209,8 @@ func _draw() -> void:
 	var shake_off := Vector2(_rng.randf_range(-_shake, _shake), _rng.randf_range(-_shake, _shake))
 	var sky_tint: Color = _ending.get("sky_tint", Color(0.88, 0.84, 0.78))
 
-	# 1) Paisagem do Novo Mundo ao fundo (revelada conforme a rampa abre)
+	# 1) Paisagem do Novo Mundo ao fundo + variações cinemáticas por final!
+	var mode: String = String(_ending.get("cinematic_mode", "hope_dawn"))
 	if _world_tex != null:
 		var zw: float = w * _cam_zoom
 		var zh: float = h * _cam_zoom
@@ -191,11 +219,53 @@ func _draw() -> void:
 	else:
 		draw_rect(Rect2(0, 0, w, h), sky_tint.darkened(0.45))
 
-	# Partículas atmosféricas (poeira dourada ou cinza radioativa)
-	var dust_col: Color = Color(0.98, 0.88, 0.55, 0.45) if String(_ending.get("id", "")) == "reborn_republic" else Color(0.75, 0.76, 0.72, 0.35)
-	if String(_ending.get("id", "")) == "radioactive_tomb":
-		dust_col = Color(0.55, 0.95, 0.38, 0.50)
-	for p in range(28):
+	# Elementos cinemáticos exclusivos de cada mundo final!
+	if mode == "hope_dawn" or mode == "secret_cure":
+		# Raios de sol dourados rompendo as nuvens + pássaros voando ao longe!
+		for r_i in range(4):
+			var rx: float = 260.0 + float(r_i) * 230.0
+			draw_colored_polygon(
+				PackedVector2Array([Vector2(rx, 0), Vector2(rx + 90, 0), Vector2(rx + 220, 520), Vector2(rx - 40, 520)]),
+				Color(1.0, 0.90, 0.62, 0.09 if mode == "hope_dawn" else 0.14)
+			)
+		for b_i in range(6):
+			var bx: float = fmod(float(b_i) * 190.0 + _time * (42.0 + float(b_i % 3) * 10.0), w + 80.0) - 40.0
+			var by: float = 110.0 + float(b_i) * 24.0 + sin(_time * 4.0 + float(b_i)) * 8.0
+			var wing: float = sin(_time * 11.0 + float(b_i)) * 6.0
+			draw_line(Vector2(bx - 8, by + wing), Vector2(bx, by), Color(0.16, 0.14, 0.12), 2.0)
+			draw_line(Vector2(bx, by), Vector2(bx + 8, by + wing), Color(0.16, 0.14, 0.12), 2.0)
+	elif mode == "destroyed":
+		# Mundo em ruínas: fumaça negra densa e brasas incandescentes
+		draw_rect(Rect2(0, 0, w, 520), Color(0.32, 0.10, 0.06, 0.25))
+		for s_i in range(5):
+			var sx: float = 160.0 + float(s_i) * 240.0
+			for p_i in range(4):
+				var sy: float = 440.0 - fmod(_time * 28.0 + float(p_i) * 90.0, 360.0)
+				draw_circle(Vector2(sx + sin(_time + float(p_i)) * 18.0, sy), 34.0 + float(p_i) * 10.0, Color(0.08, 0.07, 0.07, 0.45))
+	elif mode == "zombies":
+		# Neblina verde radioativa + horda de ZUMBIS/MUTANTES RADIOATIVOS cambaleando na névoa!
+		draw_rect(Rect2(0, 0, w, 540), Color(0.16, 0.36, 0.12, 0.32))
+		for z_i in range(7):
+			var zx: float = 180.0 + float(z_i) * 155.0 + sin(_time * 2.2 + float(z_i) * 1.4) * 16.0
+			var zy: float = 470.0 + float(z_i % 3) * 14.0 - minf(_time * 4.0, 34.0)
+			var lean: float = sin(_time * 5.0 + float(z_i)) * 8.0
+			# Corpo cambaleante + braços estendidos + olhos verdes brilhando!
+			draw_rect(Rect2(zx - 12 + lean * 0.4, zy - 68, 24, 48), Color(0.08, 0.11, 0.08, 0.90))
+			draw_rect(Rect2(zx - 10, zy - 22, 8, 22), Color(0.06, 0.08, 0.06, 0.90))
+			draw_rect(Rect2(zx + 2, zy - 22, 8, 22), Color(0.06, 0.08, 0.06, 0.90))
+			draw_line(Vector2(zx - 12 + lean * 0.4, zy - 56), Vector2(zx - 32 + lean, zy - 44), Color(0.08, 0.12, 0.08, 0.9), 6.0)
+			draw_line(Vector2(zx + 12 + lean * 0.4, zy - 56), Vector2(zx + 32 + lean, zy - 46), Color(0.08, 0.12, 0.08, 0.9), 6.0)
+			draw_circle(Vector2(zx + lean * 0.6, zy - 78), 11.0, Color(0.10, 0.14, 0.10, 0.92))
+			draw_circle(Vector2(zx - 4 + lean * 0.6, zy - 80), 2.5, Color(0.55, 1.0, 0.30))
+			draw_circle(Vector2(zx + 4 + lean * 0.6, zy - 80), 2.5, Color(0.55, 1.0, 0.30))
+
+	# Partículas atmosféricas (poeira dourada, brasas ou esporos radioativos)
+	var dust_col: Color = Color(0.98, 0.88, 0.55, 0.48)
+	if mode == "zombies":
+		dust_col = Color(0.52, 0.98, 0.32, 0.55)
+	elif mode == "destroyed":
+		dust_col = Color(0.98, 0.44, 0.18, 0.55)
+	for p in range(30):
 		var px: float = fmod(float(p) * 97.0 + _time * (18.0 + float(p % 5) * 6.0), w)
 		var py: float = fmod(float(p) * 53.0 + _time * (8.0 + float(p % 3) * 5.0), h * 0.78)
 		draw_rect(Rect2(px, py, 3, 3), dust_col)
@@ -295,10 +365,14 @@ func _build_report_panel() -> void:
 			else:
 				note = " [color=#90e0ef](Ambição messiânica contida)[/color]"
 		elif r.has_trait("terminal_illness"):
-			if r.daughter_comforted:
-				note = " [color=#7ae582](Sofia partiu em paz e cercada de amor)[/color]"
+			if GameState.child_cured:
+				note = " [color=#55ff99](CURADA pelo transplante de medula!)[/color]"
+			elif r.daughter_comforted:
+				note = " [color=#7ae582](Partiu em paz cercada de amor)[/color]"
 			else:
 				note = " [color=#ff9f9f](Marcados pela dor do racionamento)[/color]"
+		elif r.has_trait("bone_marrow_match") and GameState.child_cured:
+			note = " [color=#72efdd](Doador de medula compatível — herói da Arca!)[/color]"
 		elif r.has_trait("spy"):
 			note = " [color=#ff595e](Espião %s)[/color]" % ("desmascarado" if r.exposed else "oculto")
 		elif r.has_trait("contaminated"):

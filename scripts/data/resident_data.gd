@@ -14,11 +14,13 @@ extends Resource
 @export var quote: String = ""
 @export var interrogate_reply: String = ""
 @export var dossier_note: String = ""
-@export var hidden_traits: Array[String] = [] # spy, contaminated, corrupt, inspiring, terminal_illness, future_despot
+@export var hidden_traits: Array[String] = [] # spy, contaminated, corrupt, inspiring, terminal_illness, future_despot, bone_marrow_match
 @export var bribe_supplies: int = 0
-@export var preferred_room: String = "cafeteria" # lab, medbay, reactor, cafeteria
+@export var preferred_room: String = "cafeteria" # lab, medbay, command, reactor, cafeteria, hydroponics
 @export var portrait_path: String = ""
 @export var is_pair: bool = false # Ex.: Pai carregando a criança doente
+@export var station_group_size: int = 1 # 1 ou 2 pessoas esperando juntas na estação
+@export var threat_kind: String = "" # "", "invader", "rad_dog", "rad_rat"
 # Sinais visuais inspecionáveis no corpo/rosto (estilo Quarantine Zone):
 # Contaminação: "red_eyes", "green_tint", "neck_rash", "mouth_bleed", "tremor"
 # Espião/Infiltrado: "shifty_eyes", "hidden_wire", "cold_sweat", "concealed_device"
