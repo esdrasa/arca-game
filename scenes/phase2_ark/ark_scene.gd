@@ -1,6 +1,7 @@
 extends Node2D
 
-## Fase 2 — O Confinamento (Layout HD 1280x720): Corte lateral vivo, zoom suave e crises.
+## Fase 2 — O Confinamento: Corte lateral vivo da Arca, câmera com zoom,
+## dilemas políticos/morais e MINI-GAMES interativos estilo Among Us / KTANE.
 
 var _cross_section: ArkCrossSection
 var _camera: ArkCamera
@@ -14,6 +15,7 @@ var _event_panel: Panel
 var _event_title: Label
 var _event_desc: RichTextLabel
 var _event_options_box: VBoxContainer
+var _minigame_panel: ArkMinigamePanel
 
 var _current_event: ArkEvent = null
 var _focused_room_id: String = ""
@@ -38,27 +40,22 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _awaiting_decision:
+		return
 	if event is InputEventKey and event.pressed:
 		match event.keycode:
 			KEY_0, KEY_ESCAPE:
-				if not _awaiting_decision:
-					_focus_overview()
+				_focus_overview()
 			KEY_1:
-				if not _awaiting_decision:
-					_focus_on_room("lab")
+				_focus_on_room("lab")
 			KEY_2:
-				if not _awaiting_decision:
-					_focus_on_room("medbay")
+				_focus_on_room("medbay")
 			KEY_3:
-				if not _awaiting_decision:
-					_focus_on_room("reactor")
+				_focus_on_room("reactor")
 			KEY_4:
-				if not _awaiting_decision:
-					_focus_on_room("cafeteria")
+				_focus_on_room("cafeteria")
 
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		if _awaiting_decision:
-			return
 		var world_pos: Vector2 = get_global_mouse_position()
 		var clicked_room: String = _cross_section.get_room_at_point(world_pos)
 		if clicked_room != "":
@@ -150,6 +147,7 @@ func _build_hud() -> void:
 	_btn_next_cycle.disabled = true
 	_hud_layer.add_child(_btn_next_cycle)
 
+	# Painel de evento / briefing
 	_event_panel = Panel.new()
 	_event_panel.position = Vector2(676, 74)
 	_event_panel.size = Vector2(576, 554)
@@ -181,6 +179,11 @@ func _build_hud() -> void:
 	_event_options_box.size = Vector2(532, 310)
 	_event_options_box.add_theme_constant_override("separation", 14)
 	_event_panel.add_child(_event_options_box)
+
+	# Painel de Mini-Games interativos (Among Us / Keep Talking and Nobody Explodes)
+	_minigame_panel = ArkMinigamePanel.new()
+	_minigame_panel.minigame_finished.connect(_on_minigame_finished)
+	_hud_layer.add_child(_minigame_panel)
 
 
 func _refresh_hud() -> void:
@@ -235,11 +238,37 @@ func _trigger_cycle_event() -> void:
 	_show_event_panel(_current_event)
 
 
+func _find_specialist_for(tags: Array[String]) -> ResidentData:
+	for tag: String in tags:
+		var r := GameState.get_first_by_profession(tag)
+		if r != null:
+			return r
+	return null
+
+
 func _show_event_panel(ev: ArkEvent) -> void:
 	_event_title.text = ev.title
 	_event_desc.text = ev.description
 	for child in _event_options_box.get_children():
 		child.queue_free()
+
+	# Se o evento possui Mini-Game interativo, coloca o botão principal brilhante no topo!
+	if ev.minigame_type != "":
+		var spec := _find_specialist_for(ev.minigame_specialist_tags)
+		var mg_label: String = "⚡ ASSUMIR PAINEL MANUAL (INICIAR MINI-GAME)"
+		if spec != null:
+			mg_label += "\n★ Com ajuda de %s (%s)" % [spec.display_name, spec.profession]
+		else:
+			mg_label += "\n⚠ Sem especialista — dificuldade máxima!"
+
+		var mg_btn := _make_button(mg_label, Vector2.ZERO, Vector2(532, 86), Color(0.56, 0.24, 0.14), 16)
+		mg_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		mg_btn.pressed.connect(func() -> void:
+			AudioManager.play_click()
+			_event_panel.visible = false
+			_minigame_panel.start_minigame(ev.minigame_type, spec != null, spec.display_name if spec != null else "")
+		)
+		_event_options_box.add_child(mg_btn)
 
 	for opt_var in ev.options:
 		var opt: Dictionary = opt_var
@@ -257,7 +286,7 @@ func _show_event_panel(ev: ArkEvent) -> void:
 			label_txt = "[BLOQUEADO] " + label_txt
 
 		var col: Color = Color(0.16, 0.36, 0.30) if (unlocked and not reqs.is_empty()) else Color(0.19, 0.22, 0.25)
-		var btn := _make_button(label_txt, Vector2.ZERO, Vector2(532, 76), col, 16)
+		var btn := _make_button(label_txt, Vector2.ZERO, Vector2(532, 74), col, 16)
 		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		btn.disabled = not unlocked
 		btn.pressed.connect(_on_event_option_chosen.bind(opt))
@@ -266,8 +295,24 @@ func _show_event_panel(ev: ArkEvent) -> void:
 	_event_panel.visible = true
 
 
+func _on_minigame_finished(success: bool, summary: String) -> void:
+	if not success:
+		_camera.shake(14.0)
+	var result_dict: Dictionary = _current_event.minigame_success if success else _current_event.minigame_fail
+	if result_dict.is_empty():
+		result_dict = {"outcome": summary}
+	else:
+		result_dict = result_dict.duplicate()
+		result_dict["outcome"] = summary
+	_apply_event_resolution(result_dict)
+
+
 func _on_event_option_chosen(opt: Dictionary) -> void:
 	AudioManager.play_stamp_approve()
+	_apply_event_resolution(opt)
+
+
+func _apply_event_resolution(opt: Dictionary) -> void:
 	GameState.apply_delta(
 		int(opt.get("delta_power", 0)),
 		int(opt.get("delta_supplies", 0)),
@@ -290,13 +335,13 @@ func _on_event_option_chosen(opt: Dictionary) -> void:
 		if fam != null:
 			fam.daughter_comforted = true
 
-	# Efeitos passivos de cada ciclo
+	# Efeitos passivos por ciclo
 	if GameState.has_profession("artist"):
 		GameState.apply_delta(0, 0, 4, 0, 0)
 	if GameState.has_active_trait("contaminated"):
 		GameState.apply_delta(0, 0, -2, 0, 6)
 	if GameState.has_active_trait("future_despot"):
-		GameState.despot_influence += 1 # Carisma cresce a cada ciclo se não for contido
+		GameState.despot_influence += 1
 
 	var outcome: String = String(opt.get("outcome", "Decisão aplicada."))
 	GameState.log_entry(outcome)
