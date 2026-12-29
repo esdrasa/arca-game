@@ -1,96 +1,194 @@
 extends Control
 
-## Intro Apocalíptica: Transmissão de Emergência + Radar de Mísseis + Flash Nuclear.
+## Intro Narrativa Pré-Apocalíptica (4 atos com dithering retrô):
+## Lore: Ex-militar da Inteligência em meio a ataques nucleares não coordenados;
+## a Arca principal da cidade foi atacada e restou apenas 1 vagão danificado
+## (12 vagas, terminal de dossiês com energia limitada) percorrendo 30 estações até a Arca Reserva.
 
+const DITHER_SHADER_PATH: String = "res://shaders/dither_retro.gdshader"
+
+const SLIDES: Array[Dictionary] = [
+	{
+		"tag": "ARQUIVO CLASSIFICADO — SETOR DE INTELIGÊNCIA // 21:18",
+		"title": "ATAQUES NÃO COORDENADOS",
+		"text": "O colapso não veio de uma guerra declarada. Ogivas começaram a cair em ataques isolados e sem comando central — sabotagem, pânico político e ordens contraditórias rasgaram o céu.",
+		"duration": 5.4
+	},
+	{
+		"tag": "ALERTA CRÍTICO — COMPLEXO SUBTERRÂNEO // 21:34",
+		"title": "A ARCA DA CIDADE FOI ATINGIDA",
+		"text": "Os silos e arcas civis eram a última esperança da população. Há vinte minutos, um impacto direto destruiu a Arca principal da cidade e partiu o trem de evacuação nos trilhos.",
+		"duration": 5.6
+	},
+	{
+		"tag": "OPERADOR ISOLADO — EX-OFICIAL DA INTELIGÊNCIA",
+		"title": "UM ÚNICO VAGÃO DANIFICADO",
+		"text": "Você é um ex-militar da Inteligência preso no único vagão blindado que ainda se move. Os servidores de dados e o detector Geiger foram danificados: seus acessos a dossiês e bateria são estritamente limitados.",
+		"duration": 6.0
+	},
+	{
+		"tag": "PROTOCOLO DE EMERGÊNCIA — LINHA RESERVA #04",
+		"title": "30 ESTAÇÕES. 12 VAGAS. ZERO MARGEM.",
+		"text": "À frente nos trilhos existem 30 estações subterrâneas cheias de civis, especialistas, infiltrados e contaminados. Seu vagão comporta apenas 12 pessoas até a Arca Reserva #04.\nUse seu treinamento de inteligência. Cada segundo conta.",
+		"duration": 6.5
+	}
+]
+
+var _slide_idx: int = 0
+var _slide_time: float = 0.0
 var _time: float = 0.0
-var _missile_progress: float = 0.0
 var _flash_alpha: float = 0.0
 var _shake: float = 0.0
 var _started_gate: bool = false
 var _rng := RandomNumberGenerator.new()
 
-var _header_label: Label
-var _story_label: Label
-var _btn_start: Button
-var _btn_skip: Button
+var _vp_container: SubViewportContainer
+var _viewport: SubViewport
+var _art_canvas: Control
 
-const MISSILE_ORIGINS: Array[Vector2] = [
-	Vector2(180, 120),
-	Vector2(1110, 130),
-	Vector2(210, 520),
-	Vector2(1060, 490),
-	Vector2(640, 88)
-]
-const CITY_CENTER: Vector2 = Vector2(640, 315)
+var _tag_lbl: Label
+var _title_lbl: Label
+var _body_lbl: RichTextLabel
+var _dots_lbl: Label
+var _btn_next: Button
+var _btn_skip: Button
 
 
 func _ready() -> void:
 	_rng.randomize()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	_build_dithered_backdrop()
 	_build_ui()
-	_run_intro_sequence()
+	_apply_slide(0)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed:
-		if event.keycode in [KEY_SPACE, KEY_ENTER, KEY_ESCAPE]:
+		if event.keycode == KEY_ESCAPE:
 			_enter_phase1()
+		elif event.keycode in [KEY_SPACE, KEY_ENTER, KEY_RIGHT]:
+			_advance_slide()
+
+
+func _build_dithered_backdrop() -> void:
+	_vp_container = SubViewportContainer.new()
+	_vp_container.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_vp_container.stretch = true
+	if ResourceLoader.exists(DITHER_SHADER_PATH):
+		var sh := load(DITHER_SHADER_PATH) as Shader
+		if sh != null:
+			var sm := ShaderMaterial.new()
+			sm.shader = sh
+			sm.set_shader_parameter("dither_strength", 0.09)
+			sm.set_shader_parameter("color_levels", 14.0)
+			sm.set_shader_parameter("pixel_scale", 2.0)
+			sm.set_shader_parameter("grain_strength", 0.05)
+			sm.set_shader_parameter("vignette_strength", 0.42)
+			_vp_container.material = sm
+	add_child(_vp_container)
+
+	_viewport = SubViewport.new()
+	_viewport.size = Vector2i(1280, 720)
+	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_vp_container.add_child(_viewport)
+
+	_art_canvas = Control.new()
+	_art_canvas.size = Vector2(1280, 720)
+	_art_canvas.draw.connect(_draw_lore_artwork)
+	_viewport.add_child(_art_canvas)
 
 
 func _build_ui() -> void:
-	_header_label = Label.new()
-	_header_label.position = Vector2(60, 26)
-	_header_label.size = Vector2(1160, 42)
-	_header_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_header_label.add_theme_font_size_override("font_size", 24)
-	_header_label.add_theme_color_override("font_color", Color(0.98, 0.32, 0.24))
-	_header_label.text = "⚠  TRANSMISSÃO DE EMERGÊNCIA NACIONAL — DEFCON 1  ⚠"
-	add_child(_header_label)
+	# Tarja superior de dossiê militar
+	var top_strip := ColorRect.new()
+	top_strip.color = Color(0.04, 0.04, 0.045, 0.88)
+	top_strip.position = Vector2(0, 0)
+	top_strip.size = Vector2(1280, 56)
+	add_child(top_strip)
 
-	_story_label = Label.new()
-	_story_label.position = Vector2(120, 534)
-	_story_label.size = Vector2(1040, 96)
-	_story_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_story_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_story_label.add_theme_font_size_override("font_size", 21)
-	_story_label.add_theme_color_override("font_color", Color(0.94, 0.92, 0.84))
-	_story_label.text = "21:42 — As negociações entre blocos políticos colapsaram. Múltiplos lançamentos balísticos confirmados."
-	add_child(_story_label)
+	_tag_lbl = Label.new()
+	_tag_lbl.position = Vector2(36, 15)
+	_tag_lbl.size = Vector2(960, 26)
+	_tag_lbl.add_theme_font_size_override("font_size", 15)
+	_tag_lbl.add_theme_color_override("font_color", Color(0.95, 0.62, 0.24))
+	add_child(_tag_lbl)
 
-	_btn_start = _make_button("ASSUMIR A COMPORTA DA ARCA #04", Vector2(440, 636), Vector2(400, 56), Color(0.54, 0.18, 0.14), 18)
-	_btn_start.visible = false
-	_btn_start.pressed.connect(_enter_phase1)
-	add_child(_btn_start)
-
-	_btn_skip = _make_button("PULAR INTRO >>", Vector2(1080, 24), Vector2(178, 38), Color(0.14, 0.15, 0.16), 14)
+	_btn_skip = _make_button("PULAR INTRO >>", Vector2(1078, 10), Vector2(180, 36), Color(0.15, 0.15, 0.16), 14)
 	_btn_skip.pressed.connect(_enter_phase1)
 	add_child(_btn_skip)
 
+	# Caixa narrativa inferior limpa (texto suave fora do shader de dithering!)
+	var box := Panel.new()
+	box.position = Vector2(76, 464)
+	box.size = Vector2(1128, 224)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.05, 0.055, 0.06, 0.92)
+	sb.border_color = Color(0.54, 0.36, 0.20)
+	sb.set_border_width_all(2)
+	box.add_theme_stylebox_override("panel", sb)
+	add_child(box)
 
-func _run_intro_sequence() -> void:
-	AudioManager.play_siren_pulse()
-	var tw := create_tween()
-	tw.tween_property(self, "_missile_progress", 1.0, 4.4)
+	_title_lbl = Label.new()
+	_title_lbl.position = Vector2(28, 16)
+	_title_lbl.size = Vector2(1072, 36)
+	_title_lbl.add_theme_font_size_override("font_size", 26)
+	_title_lbl.add_theme_color_override("font_color", Color(0.98, 0.80, 0.36))
+	box.add_child(_title_lbl)
 
-	await get_tree().create_timer(2.3).timeout
+	_body_lbl = RichTextLabel.new()
+	_body_lbl.position = Vector2(28, 60)
+	_body_lbl.size = Vector2(1072, 98)
+	_body_lbl.bbcode_enabled = true
+	_body_lbl.add_theme_font_size_override("normal_font_size", 19)
+	_body_lbl.add_theme_color_override("default_color", Color(0.92, 0.90, 0.85))
+	box.add_child(_body_lbl)
+
+	_dots_lbl = Label.new()
+	_dots_lbl.position = Vector2(28, 174)
+	_dots_lbl.size = Vector2(360, 28)
+	_dots_lbl.add_theme_font_size_override("font_size", 14)
+	_dots_lbl.add_theme_color_override("font_color", Color(0.68, 0.66, 0.62))
+	box.add_child(_dots_lbl)
+
+	_btn_next = _make_button("CONTINUAR (ESPAÇO) ->", Vector2(784, 162), Vector2(316, 46), Color(0.46, 0.18, 0.14), 16)
+	_btn_next.pressed.connect(_advance_slide)
+	box.add_child(_btn_next)
+
+
+func _apply_slide(idx: int) -> void:
+	_slide_idx = idx
+	_slide_time = 0.0
+	var s: Dictionary = SLIDES[idx]
+	_tag_lbl.text = String(s["tag"])
+	_title_lbl.text = String(s["title"])
+	_body_lbl.text = String(s["text"])
+	_dots_lbl.text = "REGISTRO %d / %d  —  Pressione ESPAÇO para avançar" % [idx + 1, SLIDES.size()]
+
+	if idx == SLIDES.size() - 1:
+		_btn_next.text = "ASSUMIR O VAGÃO (30 ESTAÇÕES) ->"
+	else:
+		_btn_next.text = "PRÓXIMO REGISTRO ->"
+
+	if idx == 0:
+		AudioManager.play_siren_pulse()
+	elif idx == 1:
+		_flash_alpha = 0.88
+		_shake = 14.0
+		AudioManager.play_distant_explosion()
+	elif idx == 2:
+		AudioManager.play_data_beep(0.85)
+	elif idx == 3:
+		AudioManager.play_rail_move()
+
+
+func _advance_slide() -> void:
 	if _started_gate:
 		return
-	AudioManager.play_siren_pulse()
-	_story_label.text = "Primeiras detonações detectadas na costa. Onda de choque térmica a menos de dois minutos do setor central."
-
-	await get_tree().create_timer(2.1).timeout
-	if _started_gate:
-		return
-	# Primeiro impacto distante!
-	_flash_alpha = 0.95
-	_shake = 14.0
-	AudioManager.play_distant_explosion()
-	_story_label.text = "VOCÊ CONTROLA A COMPORTA DA ARCA COMPACTA #04.\n6 VAGAS. BATERIA LIMITADA NO GEIGER. CADA SEGUNDO DECIDE QUEM SOBREVIVE."
-	_btn_start.visible = true
-
-	await get_tree().create_timer(4.2).timeout
-	if not _started_gate:
+	AudioManager.play_click()
+	if _slide_idx + 1 >= SLIDES.size():
 		_enter_phase1()
+	else:
+		_apply_slide(_slide_idx + 1)
 
 
 func _enter_phase1() -> void:
@@ -103,60 +201,145 @@ func _enter_phase1() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	_slide_time += delta
 	if _flash_alpha > 0.0:
 		_flash_alpha = maxf(_flash_alpha - delta * 1.4, 0.0)
 	if _shake > 0.1:
 		_shake = lerpf(_shake, 0.0, delta * 4.0)
-	var blink: float = 0.45 + 0.55 * (0.5 + 0.5 * sin(_time * 8.0))
-	_header_label.modulate.a = blink
-	queue_redraw()
+
+	# Avanço automático suave caso o jogador apenas assista
+	var cur_dur: float = float(SLIDES[_slide_idx]["duration"])
+	if _slide_time >= cur_dur and _slide_idx < SLIDES.size() - 1:
+		_apply_slide(_slide_idx + 1)
+
+	if _art_canvas != null:
+		_art_canvas.queue_redraw()
 
 
-func _draw() -> void:
+func _draw_lore_artwork() -> void:
+	var c: Control = _art_canvas
 	var w: float = 1280.0
 	var h: float = 720.0
 	var sh := Vector2(_rng.randf_range(-_shake, _shake), _rng.randf_range(-_shake, _shake))
 
-	draw_rect(Rect2(0, 0, w, h), Color(0.035, 0.04, 0.04))
+	c.draw_rect(Rect2(0, 0, w, h), Color(0.04, 0.04, 0.045))
 
-	# Grade tática do radar
-	for gx in range(0, int(w), 64):
-		draw_line(Vector2(gx, 0) + sh, Vector2(gx, h) + sh, Color(0.10, 0.22, 0.16, 0.22), 1.0)
-	for gy in range(0, int(h), 64):
-		draw_line(Vector2(0, gy) + sh, Vector2(w, gy) + sh, Color(0.10, 0.22, 0.16, 0.22), 1.0)
+	match _slide_idx:
+		0:
+			_draw_scene_uncoordinated_strikes(c, w, h, sh)
+		1:
+			_draw_scene_city_ark_attacked(c, w, h, sh)
+		2:
+			_draw_scene_damaged_intel_wagon(c, w, h, sh)
+		_:
+			_draw_scene_30_stations_mission(c, w, h, sh)
 
-	# Anéis do radar em volta da cidade / Arca #04
-	var center: Vector2 = CITY_CENTER + sh
-	for radius in [70.0, 145.0, 220.0]:
-		draw_arc(center, radius, 0.0, TAU, 64, Color(0.22, 0.68, 0.42, 0.35), 2.0)
+	# Cinzas caindo em todos os atos
+	for i in range(36):
+		var ax: float = fmod(float(i) * 89.0 + sin(_time + float(i)) * 18.0, w)
+		var ay: float = fmod(float(i) * 53.0 + _time * (34.0 + float(i % 4) * 14.0), h)
+		c.draw_rect(Rect2(ax, ay, 3, 3), Color(0.76, 0.70, 0.60, 0.28))
 
-	# Linha giratória de varredura do radar
-	var angle: float = _time * 2.2
-	var sweep_end: Vector2 = center + Vector2(cos(angle), sin(angle)) * 220.0
-	draw_line(center, sweep_end, Color(0.35, 0.96, 0.58, 0.72), 2.5)
-
-	# Ponto central (Arca #04)
-	draw_circle(center, 7.0, Color(0.96, 0.78, 0.24))
-	draw_arc(center, 14.0 + fmod(_time * 26.0, 26.0), 0.0, TAU, 24, Color(0.98, 0.32, 0.24, 0.65), 2.0)
-
-	# Trajetórias dos mísseis balísticos convergindo
-	for i in range(MISSILE_ORIGINS.size()):
-		var orig: Vector2 = MISSILE_ORIGINS[i] + sh
-		var cur_t: float = clampf(_missile_progress * (1.0 + float(i % 2) * 0.12), 0.0, 1.0)
-		var head: Vector2 = orig.lerp(center, cur_t)
-		draw_line(orig, head, Color(0.96, 0.26, 0.22, 0.85), 2.5)
-		draw_circle(head, 5.0, Color(1.0, 0.82, 0.40))
-		if cur_t >= 0.98:
-			var blast_r: float = 18.0 + fmod(_time * 55.0 + float(i) * 12.0, 62.0)
-			draw_arc(center, blast_r, 0.0, TAU, 32, Color(0.98, 0.42, 0.18, 0.65), 3.0)
-
-	# Faixas de alerta superior/inferior
-	draw_rect(Rect2(0, 74, w, 4), Color(0.86, 0.24, 0.18, 0.7))
-	draw_rect(Rect2(0, 514, w, 3), Color(0.86, 0.24, 0.18, 0.5))
-
-	# Clarão nuclear branco/âmbar no impacto distante
 	if _flash_alpha > 0.01:
-		draw_rect(Rect2(0, 0, w, h), Color(1.0, 0.92, 0.78, _flash_alpha))
+		c.draw_rect(Rect2(0, 0, w, h), Color(1.0, 0.88, 0.68, _flash_alpha))
+
+
+func _draw_scene_uncoordinated_strikes(c: Control, w: float, h: float, sh: Vector2) -> void:
+	# Céu pré-apocalíptico cinza-âmbar com clarões isolados em vários pontos do horizonte
+	c.draw_rect(Rect2(0, 56, w, 410), Color(0.14, 0.11, 0.10))
+	c.draw_rect(Rect2(0, 210, w, 250), Color(0.24, 0.14, 0.09))
+
+	# 3 cogumelos / clarões nucleares distantes em tempos dessincronizados (ataques não coordenados!)
+	var blasts: Array = [
+		[290.0, 290.0, 0.0, 74.0],
+		[760.0, 275.0, 1.8, 92.0],
+		[1040.0, 300.0, 3.1, 64.0]
+	]
+	for b in blasts:
+		var bx: float = float(b[0]) + sh.x
+		var by: float = float(b[1]) + sh.y
+		var pulse: float = 0.5 + 0.5 * sin(_time * 2.4 + float(b[2]))
+		var rad: float = float(b[3])
+		c.draw_circle(Vector2(bx, by), rad * 1.45, Color(0.95, 0.42, 0.14, 0.18 + 0.12 * pulse))
+		c.draw_rect(Rect2(bx - 16, by, 32, 160), Color(0.26, 0.18, 0.14, 0.85))
+		c.draw_circle(Vector2(bx, by - 12), rad * 0.72, Color(0.32, 0.22, 0.18, 0.90))
+		c.draw_circle(Vector2(bx, by - 6), rad * 0.42, Color(0.96, 0.62, 0.22, 0.45 + 0.25 * pulse))
+
+	# Silhueta escura do skyline da cidade
+	for i in range(28):
+		var bw: float = 34.0 + float((i * 23) % 44)
+		var bh: float = 70.0 + float((i * 59) % 150)
+		var bx: float = float(i) * 48.0 - 10.0 + sh.x
+		c.draw_rect(Rect2(bx, 464 - bh + sh.y, bw, bh), Color(0.05, 0.05, 0.055))
+
+
+func _draw_scene_city_ark_attacked(c: Control, w: float, h: float, sh: Vector2) -> void:
+	# Entrada do grande Silo/Arca da cidade destruída, em chamas e com o trem partido nos trilhos
+	c.draw_rect(Rect2(0, 56, w, 410), Color(0.09, 0.07, 0.065))
+	# Cratera / incêndio na estrutura do silo
+	var fire_p: float = 0.5 + 0.5 * sin(_time * 7.0)
+	c.draw_circle(Vector2(640, 250) + sh, 220.0, Color(0.90, 0.30, 0.10, 0.22 + 0.12 * fire_p))
+	# Domo blindado rachado da Arca da cidade
+	c.draw_rect(Rect2(340 + sh.x, 160 + sh.y, 600, 270), Color(0.14, 0.14, 0.145))
+	c.draw_rect(Rect2(340 + sh.x, 160 + sh.y, 600, 270), Color(0.32, 0.26, 0.22), false, 4.0)
+	# Rachadura gigante ardendo em brasas no concreto
+	c.draw_line(Vector2(560, 160) + sh, Vector2(610, 255) + sh, Color(0.98, 0.44, 0.14), 8.0)
+	c.draw_line(Vector2(610, 255) + sh, Vector2(585, 345) + sh, Color(0.98, 0.32, 0.10), 6.0)
+	c.draw_line(Vector2(610, 255) + sh, Vector2(695, 305) + sh, Color(0.96, 0.52, 0.16), 5.0)
+	# Vagões descarrilados e em fumaça na base
+	c.draw_rect(Rect2(140 + sh.x, 360 + sh.y, 230, 74), Color(0.24, 0.12, 0.10))
+	c.draw_rect(Rect2(430 + sh.x, 380 + sh.y, 240, 68), Color(0.18, 0.14, 0.13))
+	c.draw_rect(Rect2(810 + sh.x, 366 + sh.y, 260, 74), Color(0.34, 0.12, 0.10)) # O único vagão sobrevivente!
+	c.draw_rect(Rect2(1062 + sh.x, 388 + sh.y, 12, 16), Color(0.98, 0.80, 0.32))
+
+
+func _draw_scene_damaged_intel_wagon(c: Control, w: float, h: float, sh: Vector2) -> void:
+	# Interior escuro do vagão danificado: terminal faiscando + distintivo militar + silhueta do operador
+	c.draw_rect(Rect2(0, 56, w, 410), Color(0.055, 0.06, 0.06))
+	# Paredes metálicas do vagão
+	c.draw_rect(Rect2(120, 90, 1040, 340), Color(0.10, 0.105, 0.11))
+	c.draw_rect(Rect2(120, 90, 1040, 340), Color(0.28, 0.22, 0.18), false, 3.0)
+	# Terminal de inteligência danificado à direita com faíscas e texto verde piscando
+	var tx: float = 700.0
+	var ty: float = 136.0
+	c.draw_rect(Rect2(tx, ty, 380, 220), Color(0.04, 0.07, 0.06))
+	c.draw_rect(Rect2(tx, ty, 380, 220), Color(0.26, 0.48, 0.34), false, 3.0)
+	for row in range(7):
+		var bw: float = 120.0 + float((row * 53) % 200)
+		var flick: float = 0.65 if sin(_time * 9.0 + float(row)) > -0.3 else 0.15
+		c.draw_rect(Rect2(tx + 22, ty + 24 + row * 26, bw, 10), Color(0.32, 0.86, 0.50, flick))
+	# Faísca elétrica no fio rompido do terminal!
+	if sin(_time * 17.0) > 0.45:
+		c.draw_circle(Vector2(tx + 360, ty + 190), 18.0, Color(0.98, 0.82, 0.32, 0.75))
+	# Silhueta do ex-militar da inteligência olhando o terminal
+	c.draw_circle(Vector2(420, 230), 42.0, Color(0.04, 0.045, 0.05))
+	c.draw_rect(Rect2(340, 272, 160, 180), Color(0.05, 0.055, 0.06))
+	# Insígnia da Inteligência no peito
+	c.draw_rect(Rect2(372, 312, 26, 12), Color(0.86, 0.64, 0.22))
+
+
+func _draw_scene_30_stations_mission(c: Control, w: float, h: float, sh: Vector2) -> void:
+	# Mapa esquemático grunge da linha subterrânea com 30 estações convergindo para a Arca Reserva #04
+	c.draw_rect(Rect2(0, 56, w, 410), Color(0.05, 0.055, 0.055))
+	var track_y: float = 278.0
+	c.draw_line(Vector2(80, track_y), Vector2(1180, track_y), Color(0.46, 0.40, 0.32), 5.0)
+	# 30 pontos representando as 30 estações ao longo da linha!
+	for i in range(30):
+		var sx: float = lerpf(100.0, 1080.0, float(i) / 29.0)
+		var lit: bool = i <= int(fmod(_time * 7.5, 31.0))
+		var col: Color = Color(0.96, 0.68, 0.22) if lit else Color(0.24, 0.26, 0.26)
+		c.draw_circle(Vector2(sx, track_y), 6.0 if lit else 4.0, col)
+		if i % 5 == 0:
+			c.draw_line(Vector2(sx, track_y - 26), Vector2(sx, track_y + 26), Color(0.28, 0.26, 0.22), 2.0)
+
+	# Ícone do vagão único com 12 vagas avançando no trilho
+	var cart_x: float = lerpf(100.0, 1020.0, fmod(_time * 0.18, 1.0))
+	c.draw_rect(Rect2(cart_x - 32, track_y - 28, 64, 22), Color(0.48, 0.14, 0.12))
+	c.draw_rect(Rect2(cart_x - 32, track_y - 28, 64, 22), Color(0.86, 0.68, 0.30), false, 2.0)
+
+	# Destino final: ARCA RESERVA #04
+	c.draw_rect(Rect2(1110, track_y - 54, 100, 108), Color(0.14, 0.18, 0.16))
+	c.draw_rect(Rect2(1110, track_y - 54, 100, 108), Color(0.36, 0.88, 0.56), false, 3.0)
 
 
 func _make_button(txt: String, pos: Vector2, sz: Vector2, bg_col: Color, font_sz: int) -> Button:

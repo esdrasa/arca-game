@@ -5,16 +5,18 @@ extends Control
 ## - Personagens aprovados correm e embarcam visivelmente no carrinho
 ## - Pressão nuclear escalável, bateria limitada no Geiger (4 cargas) e animações em tempo real
 
-const GATE_TIME_SECONDS: float = 110.0
-const MAX_GEIGER_CHARGES: int = 4
-const GEIGER_DURATION: float = 2.2
-const DOSSIER_DURATION: float = 2.6
-const INTERROGATE_DURATION: float = 1.6
+const GATE_TIME_SECONDS: float = 210.0
+const MAX_GEIGER_CHARGES: int = 6
+const MAX_DOSSIER_QUERIES: int = 7
+const GEIGER_DURATION: float = 2.0
+const DOSSIER_DURATION: float = 2.3
+const INTERROGATE_DURATION: float = 1.4
 
 var _candidates: Array[ResidentData] = []
 var _index: int = 0
 var _time_left: float = GATE_TIME_SECONDS
 var _geiger_charges: int = MAX_GEIGER_CHARGES
+var _dossier_queries: int = MAX_DOSSIER_QUERIES
 var _phase_finished: bool = false
 var _transition_lock: bool = false
 
@@ -328,7 +330,7 @@ func _load_current_candidate() -> void:
 
 	_portrait.set_resident_arriving(r, _index, _candidates.size() - _index - 1)
 	_rail_view.set_current_gate(_index, r)
-	_quote_label.text = "[color=#e9c46a]%s NO PORTÃO G%02d:[/color]\n\"%s\"" % [r.display_name.to_upper(), _index + 1, r.quote]
+	_quote_label.text = "[color=#e9c46a]%s NA ESTAÇÃO E%02d:[/color]\n\"%s\"" % [r.display_name.to_upper(), _index + 1, r.quote]
 
 	var doc_color: String = "#7ae582" if r.doc_status == "VÁLIDO" else "#f4a261"
 	var extra_txt: String = ""
@@ -338,27 +340,25 @@ func _load_current_candidate() -> void:
 		extra_txt = "\n[color=#ff9f9f]* ALERTA HUMANO: Criança em estado terminal (não contagioso)[/color]"
 
 	_doc_label.text = (
-		"[color=#f4a261]PORTÃO G%02d — TRILHO DE ACESSO ARCA #04[/color]\n" % (_index + 1) +
+		"[color=#f4a261]ESTAÇÃO E%02d/30 — VAGÃO ÚNICO (12 VAGAS) // ARCA #04[/color]\n" % (_index + 1) +
 		"NOME: [color=#ffffff]%s[/color] (%d anos)\n" % [r.display_name, r.age] +
 		"FUNÇÃO: [color=#90e0ef]%s[/color]  |  FACÇÃO: %s\n" % [r.profession, r.faction] +
 		"PASSAPORTE: [color=%s]%s[/color]%s" % [doc_color, r.doc_status, extra_txt]
 	)
 
-	_terminal_label.text = "[color=#76b87f]> CARRINHO PARADO NO PORTÃO G%02d.\n> DICA: Use [🔍 ROSTO] (grátis) para checar olhos, pescoço, suor e gola antes de gastar bateria do Geiger![/color]" % (_index + 1)
+	_terminal_label.text = "[color=#76b87f]> VAGÃO PARADO NA ESTAÇÃO E%02d.\n> Terminal danificado: use [🔍 ROSTO] (grátis) para poupar bateria do Geiger e link de Dossiês![/color]" % (_index + 1)
 	_refresh_battery_ui()
 	_refresh_tool_buttons()
 	_update_top_bar(clampf(1.0 - (_time_left / GATE_TIME_SECONDS), 0.0, 1.0))
 
 
 func _refresh_battery_ui() -> void:
-	var blocks: String = ""
-	for i in range(MAX_GEIGER_CHARGES):
-		blocks += "█ " if i < _geiger_charges else "░ "
-	var pct: int = int((float(_geiger_charges) / float(MAX_GEIGER_CHARGES)) * 100.0)
-	_battery_label.text = "BATERIA DO DETECTOR GEIGER:  %s (%d/%d cargas — %d%%)" % [blocks, _geiger_charges, MAX_GEIGER_CHARGES, pct]
-	if _geiger_charges == 0:
+	_battery_label.text = "TERMINAL DANIFICADO — GEIGER: %d/%d cargas   |   LINK DOSSIÊS: %d/%d consultas" % [
+		_geiger_charges, MAX_GEIGER_CHARGES, _dossier_queries, MAX_DOSSIER_QUERIES
+	]
+	if _geiger_charges == 0 and _dossier_queries == 0:
 		_battery_label.add_theme_color_override("font_color", Color(0.96, 0.30, 0.24))
-	elif _geiger_charges == 1:
+	elif _geiger_charges <= 1 or _dossier_queries <= 1:
 		_battery_label.add_theme_color_override("font_color", Color(0.98, 0.76, 0.24))
 	else:
 		_battery_label.add_theme_color_override("font_color", Color(0.55, 0.94, 0.58))
@@ -369,9 +369,9 @@ func _refresh_tool_buttons() -> void:
 	_btn_inspect.disabled = _transition_lock or _phase_finished
 	_btn_inspect.text = "🔍 SAIR ZOOM" if _inspect_active else "🔍 ROSTO"
 	_btn_geiger.disabled = busy or _geiger_checked or _geiger_charges <= 0
-	_btn_geiger.text = "SEM BAT." if _geiger_charges <= 0 else ("GEIGER OK" if _geiger_checked else "GEIGER (-25%)")
-	_btn_dossier.disabled = busy or _dossier_checked
-	_btn_dossier.text = "DOSSIÊ OK" if _dossier_checked else "DOSSIÊ (2.6s)"
+	_btn_geiger.text = "SEM BAT." if _geiger_charges <= 0 else ("GEIGER OK" if _geiger_checked else "GEIGER (%d)" % _geiger_charges)
+	_btn_dossier.disabled = busy or _dossier_checked or _dossier_queries <= 0
+	_btn_dossier.text = "SEM LINK" if _dossier_queries <= 0 else ("DOSSIÊ OK" if _dossier_checked else "DOSSIÊ (%d)" % _dossier_queries)
 	_btn_interrogate.disabled = busy or _interrogated
 	_btn_interrogate.text = "PERG. OK" if _interrogated else "PERGUNTAR"
 
@@ -379,8 +379,8 @@ func _refresh_tool_buttons() -> void:
 func _update_top_bar(urgency: float) -> void:
 	var mins: int = int(_time_left) / 60
 	var secs: int = int(_time_left) % 60
-	_led_header.text = "GATE %02d/%02d" % [mini(_index + 1, _candidates.size()), _candidates.size()]
-	_top_stats.text = "NO CARRINHO: %d/%d   |   SUPRIMENTOS: %d   |   IMPACTO EM: %02d:%02d" % [
+	_led_header.text = "EST. %02d/%02d" % [mini(_index + 1, _candidates.size()), _candidates.size()]
+	_top_stats.text = "VAGÃO: %d/%d VAGAS   |   SUPRIMENTOS: %d   |   IMPACTO EM: %02d:%02d" % [
 		GameState.approved_residents.size(),
 		GameState.MAX_ARK_SLOTS,
 		GameState.supplies,
@@ -414,8 +414,10 @@ func _on_geiger_pressed() -> void:
 
 
 func _on_dossier_pressed() -> void:
-	if _phase_finished or _transition_lock or _dossier_checked or _active_task != "":
+	if _phase_finished or _transition_lock or _dossier_checked or _dossier_queries <= 0 or _active_task != "":
 		return
+	_dossier_queries -= 1
+	_refresh_battery_ui()
 	_active_task = "dossier"
 	_task_elapsed = 0.0
 	_task_tick_accum = 0.0
@@ -517,14 +519,15 @@ func _finish_gate_phase(headline: String) -> void:
 
 	var names: Array[String] = []
 	for r: ResidentData in GameState.approved_residents:
-		names.append("• %s — %s" % [r.display_name, r.profession])
+		names.append("%s (%s)" % [r.display_name, r.profession])
 	var extra_guilt: String = ""
 	if GameState.rejected_terminal_family:
-		extra_guilt = "\n\n(Você deixou a família com a criança doente para trás no túnel. O remorso pesa.)"
-	_end_summary.text = "%s\n\nEMBARCADOS NA ARCA #04 (%d):\n\n%s%s" % [
+		extra_guilt = "\n(Você deixou a família com a criança doente para trás na estação.)"
+	_end_summary.add_theme_font_size_override("font_size", 16)
+	_end_summary.text = "%s\n\nEMBARCADOS NA ARCA RESERVA #04 (%d/12):\n%s%s" % [
 		headline,
 		GameState.approved_residents.size(),
-		"\n".join(names),
+		"  •  ".join(names),
 		extra_guilt
 	]
 	_btn_end_continue.text = "SELAR ESCOTILHA -> ENTRAR NA ARCA #04 (FASE 2)"

@@ -25,7 +25,7 @@ var _awaiting_decision: bool = false
 func _ready() -> void:
 	if GameState.approved_residents.is_empty():
 		var defaults := CandidatesFactory.create_mvp_candidates()
-		for i in range(6):
+		for i in range(mini(10, defaults.size())):
 			GameState.approve_resident(defaults[i])
 
 	_setup_world()
@@ -74,21 +74,29 @@ func _setup_world() -> void:
 
 
 func _spawn_residents() -> void:
-	var room_counts: Dictionary = {"lab": 0, "medbay": 0, "reactor": 0, "cafeteria": 0}
+	# Distribui até 12 moradores confortavelmente nas 4 salas (espaçamento dinâmico por sala)
+	var by_room: Dictionary = {"lab": [], "medbay": [], "reactor": [], "cafeteria": []}
 	for r: ResidentData in GameState.approved_residents:
 		var room_id: String = r.preferred_room
-		if not ArkCrossSection.ROOMS.has(room_id):
+		if not by_room.has(room_id):
 			room_id = "cafeteria"
+		(by_room[room_id] as Array).append(r)
+
+	for room_id: String in by_room.keys():
+		var group: Array = by_room[room_id]
+		if group.is_empty():
+			continue
 		var bounds: Vector2 = _cross_section.get_room_walk_bounds(room_id)
 		var floor_y: float = _cross_section.get_room_floor_y(room_id)
-		var slot_idx: int = int(room_counts[room_id])
-		room_counts[room_id] = slot_idx + 1
-
-		var start_x: float = clampf(bounds.x + 60.0 + slot_idx * 105.0, bounds.x, bounds.y)
-		var actor := ResidentActor.new()
-		add_child(actor)
-		actor.setup(r, room_id, Vector2(start_x, floor_y), bounds)
-		_actors.append(actor)
+		var span: float = bounds.y - bounds.x
+		for i in range(group.size()):
+			var r: ResidentData = group[i]
+			var frac: float = (float(i) + 0.5) / float(group.size())
+			var start_x: float = bounds.x + span * frac
+			var actor := ResidentActor.new()
+			add_child(actor)
+			actor.setup(r, room_id, Vector2(start_x, floor_y), bounds)
+			_actors.append(actor)
 
 
 func _build_hud() -> void:

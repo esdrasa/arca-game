@@ -117,20 +117,24 @@ func _run_opening_sequence() -> void:
 
 	# Etapa 2: Os sobreviventes escolhidos caminham para a borda da rampa olhando o Novo Mundo
 	_phase = 2
+	var alive_count: int = _survivor_nodes.size()
 	if _survivor_nodes.is_empty():
 		_subtitle_label.text = "A RAMPA TOCA O SOLO... MAS NINGUÉM RESPONDE DO INTERIOR DA ARCA."
 	else:
-		_subtitle_label.text = "OS SOBREVIVENTES DA ARCA #04 PISAM NO NOVO MUNDO."
-		var spread: float = 520.0 / maxf(float(_survivor_nodes.size()), 1.0)
-		for i in range(_survivor_nodes.size()):
+		_subtitle_label.text = "OS %d SOBREVIVENTES DA ARCA RESERVA #04 PISAM NO NOVO MUNDO." % alive_count
+		var per_row: int = ceili(float(alive_count) / 2.0) if alive_count > 6 else alive_count
+		var spread: float = 640.0 / maxf(float(per_row), 1.0)
+		for i in range(alive_count):
 			var actor: ResidentActor = _survivor_nodes[i]
 			actor.visible = true
-			actor.show_name_tag = true
-			var target_pos := Vector2(390.0 + spread * (float(i) + 0.5), 552.0 + float(i % 2) * 18.0)
+			actor.show_name_tag = (alive_count <= 8)
+			var row: int = 0 if i < per_row else 1
+			var col_i: int = i if row == 0 else (i - per_row)
+			var target_pos := Vector2(320.0 + spread * (float(col_i) + 0.5), 544.0 + float(row) * 34.0)
 			var walk_tw := create_tween()
 			walk_tw.set_trans(Tween.TRANS_QUAD)
 			walk_tw.set_ease(Tween.EASE_OUT)
-			walk_tw.tween_property(actor, "position", target_pos, 2.1 + float(i) * 0.15)
+			walk_tw.tween_property(actor, "position", target_pos, 2.0 + float(i) * 0.08)
 			walk_tw.finished.connect(func() -> void:
 				actor.set_cinematic_walk(false, 1.0)
 			)

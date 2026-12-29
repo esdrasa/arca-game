@@ -3,7 +3,8 @@ extends Node
 ## Estado persistente entre Fase 1 (Trilho / Portões), Fase 2 (Confinamento) e Fase 3 (Abertura / Derrota).
 ## Inclui dificuldade punitiva, mortes reais de moradores e sistema sobrenatural raro (Assombração).
 
-const MAX_ARK_SLOTS: int = 6
+const MAX_ARK_SLOTS: int = 12
+const TOTAL_STATIONS: int = 30
 const TOTAL_CYCLES: int = 6
 
 var approved_residents: Array[ResidentData] = []
