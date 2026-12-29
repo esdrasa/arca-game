@@ -436,46 +436,15 @@ func _draw_wagon_door_and_frame() -> void:
 	var inner_w: float = inner_r - inner_l
 	var inner_h: float = inner_b - inner_t
 
-	# === PORTA METÁLICA VERMELHA ENFERRUJADA COM 2 JANELAS DE VIDRO TRANSPARENTE ===
-	var door_x: float = inner_l - _door_open * (inner_w - 18.0)
-	if door_x + inner_w > inner_l + 4.0:
-		var dw: float = inner_w
-		var dh: float = inner_h
-		var red_rust := Color(0.42, 0.11, 0.10)
-		var creme_rust := Color(0.68, 0.64, 0.56)
-		var grime := Color(0.18, 0.11, 0.09)
+	# === PORTAS DUPLAS ("FRENCH DOORS") VERMELHAS ENFERRUJADAS COM VIDROS TRANSPARENTES ===
+	# Folha esquerda desliza para a esquerda; folha direita desliza para a direita, fechando no centro!
+	var half_w: float = inner_w * 0.5
+	var slide_dist: float = _door_open * (half_w - 14.0)
+	var left_leaf_x: float = inner_l - slide_dist
+	var right_leaf_x: float = inner_l + half_w + slide_dist
 
-		var win_top: float = inner_t + 26.0
-		var win_h: float = dh * 0.38
-		var win_bot: float = win_top + win_h
-		var pillar_w: float = 28.0
-		var side_pad: float = 26.0
-		var win_w: float = (dw - side_pad * 2.0 - pillar_w) * 0.5
-		var win1_x: float = door_x + side_pad
-		var win2_x: float = win1_x + win_w + pillar_w
-
-		c.draw_rect(Rect2(door_x, inner_t, dw, win_top - inner_t), creme_rust)
-		c.draw_rect(Rect2(door_x, win_top, side_pad, win_h), creme_rust)
-		c.draw_rect(Rect2(win1_x + win_w, win_top, pillar_w, win_h), creme_rust)
-		c.draw_rect(Rect2(win2_x + win_w, win_top, side_pad, win_h), creme_rust)
-
-		c.draw_rect(Rect2(door_x, win_bot, dw, 28.0), creme_rust)
-		c.draw_rect(Rect2(door_x, win_bot + 28.0, dw, inner_b - (win_bot + 28.0)), red_rust)
-		c.draw_rect(Rect2(door_x, win_bot + 48.0, dw, 18.0), creme_rust.darkened(0.08))
-		for r_idx in range(8):
-			var rx: float = door_x + 28.0 + float(r_idx) * 68.0
-			var ry: float = win_bot + 30.0 + float((r_idx * 37) % 120)
-			c.draw_rect(Rect2(rx, ry, 24.0, 14.0), grime)
-		c.draw_rect(Rect2(door_x, inner_b - 22.0, dw, 22.0), grime)
-
-		for wx in [win1_x, win2_x]:
-			var wr := Rect2(wx, win_top, win_w, win_h)
-			c.draw_rect(wr, Color(0.10, 0.14, 0.13, 0.18))
-			c.draw_line(Vector2(wx + 12, win_top + win_h - 14), Vector2(wx + 56, win_top + 14), Color(0.85, 0.90, 0.86, 0.10), 6.0)
-			c.draw_rect(wr, Color(0.06, 0.06, 0.06), false, 5.0)
-
-		c.draw_line(Vector2(door_x + dw * 0.5, inner_t), Vector2(door_x + dw * 0.5, inner_b), Color(0.08, 0.06, 0.06), 3.0)
-		c.draw_rect(Rect2(door_x, inner_t, dw, dh), Color(0.08, 0.07, 0.07), false, 3.0)
+	_draw_french_door_leaf(c, left_leaf_x, inner_t, half_w, inner_h, true)
+	_draw_french_door_leaf(c, right_leaf_x, inner_t, half_w, inner_h, false)
 
 	# Moldura interna do vagão
 	var frame_dark := Color(0.09, 0.085, 0.08)
@@ -529,3 +498,51 @@ func _draw_wagon_door_and_frame() -> void:
 	var siren_col: Color = Color(0.98, 0.20, 0.16, siren_on) if urgency > 0.45 else Color(0.96, 0.62, 0.16, siren_on)
 	c.draw_circle(Vector2(w - 24, 34), 8.0, siren_col)
 	c.draw_rect(Rect2(0, 0, w, h), Color(0.05, 0.05, 0.05), false, 4.0)
+
+
+func _draw_french_door_leaf(c: Control, lx: float, top_y: float, lw: float, lh: float, is_left: bool) -> void:
+	var red_rust := Color(0.42, 0.11, 0.10)
+	var creme_rust := Color(0.66, 0.62, 0.54)
+	var grime := Color(0.18, 0.11, 0.09)
+	var rubber := Color(0.06, 0.06, 0.065)
+
+	var win_top: float = top_y + 24.0
+	var win_h: float = lh * 0.39
+	var win_bot: float = win_top + win_h
+	var outer_pad: float = 24.0
+	var center_pad: float = 18.0
+	var win_x: float = lx + (outer_pad if is_left else center_pad)
+	var win_w: float = lw - outer_pad - center_pad
+
+	# Parte superior (creme descascado com manchas de ferrugem)
+	c.draw_rect(Rect2(lx, top_y, lw, win_top - top_y), creme_rust)
+	# Pilares laterais da janela transparente
+	c.draw_rect(Rect2(lx, win_top, win_x - lx, win_h), creme_rust)
+	c.draw_rect(Rect2(win_x + win_w, win_top, (lx + lw) - (win_x + win_w), win_h), creme_rust)
+
+	# Metade inferior da folha (faixa creme + aço vermelho enferrujado)
+	c.draw_rect(Rect2(lx, win_bot, lw, 26.0), creme_rust)
+	c.draw_rect(Rect2(lx, win_bot + 26.0, lw, (top_y + lh) - (win_bot + 26.0)), red_rust)
+	c.draw_rect(Rect2(lx, win_bot + 46.0, lw, 16.0), creme_rust.darkened(0.10))
+
+	# Manchas de ferrugem e sujeira industrial assimétricas em cada folha
+	var seed_off: int = 0 if is_left else 4
+	for r_idx in range(4):
+		var rx: float = lx + 18.0 + float(r_idx) * 62.0
+		var ry: float = win_bot + 32.0 + float(((r_idx + seed_off) * 43) % 115)
+		c.draw_rect(Rect2(rx, ry, 26.0, 14.0), grime)
+	c.draw_rect(Rect2(lx, top_y + lh - 22.0, lw, 22.0), grime)
+
+	# Vidro translúcido + reflexo diagonal sujo + borracha ao redor da janela
+	var wr := Rect2(win_x, win_top, win_w, win_h)
+	c.draw_rect(wr, Color(0.09, 0.13, 0.12, 0.20))
+	c.draw_line(Vector2(win_x + 12, win_top + win_h - 14), Vector2(win_x + 56, win_top + 14), Color(0.84, 0.88, 0.84, 0.11), 6.0)
+	c.draw_rect(wr, rubber, false, 5.0)
+
+	# Borracha grossa de vedação na borda central onde as duas folhas se chocam!
+	var seal_x: float = (lx + lw - 9.0) if is_left else lx
+	c.draw_rect(Rect2(seal_x, top_y, 9.0, lh), rubber)
+	# Maçaneta / trava metálica interna próxima ao centro
+	var handle_x: float = (lx + lw - 24.0) if is_left else (lx + 16.0)
+	c.draw_rect(Rect2(handle_x, win_bot + 6.0, 8.0, 44.0), Color(0.24, 0.22, 0.20))
+	c.draw_rect(Rect2(lx, top_y, lw, lh), Color(0.08, 0.06, 0.06), false, 2.5)
