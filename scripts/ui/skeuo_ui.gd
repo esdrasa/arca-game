@@ -63,22 +63,22 @@ static func make_panel(pos: Vector2, sz: Vector2, kind: String = "riveted", modu
 	return p
 
 
-static func style_button(btn: Button, variant: String = "steel", txt_col: Color = Color(0.92, 0.94, 0.88), font_sz: int = 15) -> void:
+static func style_button(btn: Button, variant: String = "steel", txt_col: Color = Color(0.95, 0.97, 0.94), font_sz: int = 15) -> void:
 	## variant: "steel" | "green" | "red" | "amber" | "keycap" | "keycap_amber"
 	btn.add_theme_font_size_override("font_size", font_sz)
-	btn.add_theme_color_override("font_color", txt_col)
-	btn.add_theme_color_override("font_hover_color", txt_col.lightened(0.18))
-	btn.add_theme_color_override("font_pressed_color", txt_col.darkened(0.12))
-	btn.add_theme_color_override("font_disabled_color", Color(0.46, 0.48, 0.46, 0.72))
-	btn.add_theme_color_override("font_outline_color", Color(0.03, 0.03, 0.03, 0.88))
-	btn.add_theme_constant_override("outline_size", 2)
 
 	if variant == "keycap" or variant == "keycap_amber":
+		btn.add_theme_color_override("font_color", Color(0.05, 0.05, 0.05))
+		btn.add_theme_color_override("font_hover_color", Color(0.02, 0.02, 0.02))
+		btn.add_theme_color_override("font_pressed_color", Color(0.02, 0.02, 0.02))
+		btn.add_theme_color_override("font_disabled_color", Color(0.25, 0.25, 0.24, 0.85))
+		btn.add_theme_color_override("font_outline_color", Color(1.0, 1.0, 0.96, 0.40))
+		btn.add_theme_constant_override("outline_size", 1)
 		var base_f: String = "keycap_amber.png" if variant == "keycap_amber" else "keycap_normal.png"
-		var n_sb := make_9slice(base_f, 14.0, 6.0, Color.WHITE)
-		var h_sb := make_9slice(base_f, 14.0, 6.0, Color(1.12, 1.12, 1.10))
-		var p_sb := make_9slice(base_f, 14.0, 6.0, Color(0.76, 0.76, 0.74))
-		var d_sb := make_9slice(base_f, 14.0, 6.0, Color(0.55, 0.55, 0.55))
+		var n_sb := make_9slice(base_f, 12.0, 4.0, Color.WHITE)
+		var h_sb := make_9slice(base_f, 12.0, 4.0, Color(1.10, 1.10, 1.08))
+		var p_sb := make_9slice(base_f, 12.0, 4.0, Color(0.80, 0.80, 0.78))
+		var d_sb := make_9slice(base_f, 12.0, 4.0, Color(0.68, 0.68, 0.66))
 		btn.add_theme_stylebox_override("normal", n_sb)
 		btn.add_theme_stylebox_override("hover", h_sb)
 		btn.add_theme_stylebox_override("pressed", p_sb)
@@ -86,16 +86,25 @@ static func style_button(btn: Button, variant: String = "steel", txt_col: Color 
 		btn.add_theme_stylebox_override("focus", h_sb)
 		return
 
+	# Alto contraste: texto claro e limpo sobre face metálica escura anodizada!
+	var bright_txt: Color = txt_col.lerp(Color(0.98, 0.99, 0.97), 0.42)
+	btn.add_theme_color_override("font_color", bright_txt)
+	btn.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 0.98))
+	btn.add_theme_color_override("font_pressed_color", bright_txt.darkened(0.10))
+	btn.add_theme_color_override("font_disabled_color", Color(0.58, 0.60, 0.58, 0.86))
+	btn.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.02, 0.95))
+	btn.add_theme_constant_override("outline_size", 2)
+
 	var prefix: String = "btn_" + variant
 	var n_file: String = prefix + "_normal.png"
 	var h_file: String = prefix + "_hover.png"
 	var p_file: String = prefix + "_pressed.png"
 	var d_file: String = "btn_steel_disabled.png"
 
-	var normal := make_9slice(n_file, 14.0, 6.0)
-	var hover := make_9slice(h_file, 14.0, 6.0)
-	var pressed := make_9slice(p_file, 14.0, 6.0)
-	var disabled := make_9slice(d_file, 14.0, 6.0)
+	var normal := make_9slice(n_file, 9.0, 5.0)
+	var hover := make_9slice(h_file, 9.0, 5.0)
+	var pressed := make_9slice(p_file, 9.0, 5.0)
+	var disabled := make_9slice(d_file, 9.0, 5.0)
 	btn.add_theme_stylebox_override("normal", normal)
 	btn.add_theme_stylebox_override("hover", hover)
 	btn.add_theme_stylebox_override("pressed", pressed)

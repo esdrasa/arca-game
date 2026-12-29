@@ -16,6 +16,65 @@ const FEMALE_NAMES: Array[String] = [
 	"Vanessa", "Tatiane", "Aline", "Eliane", "Natália", "Bianca", "Sofia"
 ]
 
+const FEMALE_POOL: Array[String] = [
+	"char_scientist_f.png",
+	"char_medic_f.png",
+	"char_beatriz_f.png",
+	"char_marta_elder_f.png",
+	"char_nina_cyber_f.png",
+	"char_camila_bio_f.png",
+	"char_civilian_f.png"
+]
+
+const MALE_POOL: Array[String] = [
+	"char_tech_m.png",
+	"char_artist_m.png",
+	"char_civilian_m_beanie.png",
+	"char_engineer_m.png",
+	"char_engineer_hardhat_m.png",
+	"char_hazmat_m.png",
+	"char_doctor_m.png",
+	"char_politician_m.png",
+	"char_daniel_leader_m.png",
+	"char_diplomat_m.png",
+	"char_security_m.png",
+	"char_soldier_m.png"
+]
+
+const ICONIC_SPRITE_MAP: Dictionary = {
+	"helena": "char_scientist_f.png",
+	"elena_q": "char_scientist_f.png",
+	"clara": "char_medic_f.png",
+	"enf_paula": "char_medic_f.png",
+	"beatriz": "char_beatriz_f.png",
+	"psi_amanda": "char_beatriz_f.png",
+	"marta": "char_marta_elder_f.png",
+	"nina": "char_nina_cyber_f.png",
+	"klara": "char_nina_cyber_f.png",
+	"rad_isabel": "char_nina_cyber_f.png",
+	"camila": "char_camila_bio_f.png",
+	"arq_heloisa": "char_camila_bio_f.png",
+	"thiago": "char_tech_m.png",
+	"dev_caio": "char_tech_m.png",
+	"mateus": "char_artist_m.png",
+	"coz_davi": "char_artist_m.png",
+	"breno": "char_civilian_m_beanie.png",
+	"bio_tomas": "char_civilian_m_beanie.png",
+	"lucas": "char_engineer_m.png",
+	"mec_jorge": "char_engineer_m.png",
+	"rafael": "char_engineer_hardhat_m.png",
+	"jonas": "char_hazmat_m.png",
+	"henrique": "char_doctor_m.png",
+	"padre_miguel": "char_doctor_m.png",
+	"artur": "char_politician_m.png",
+	"osvaldo": "char_politician_m.png",
+	"daniel": "char_daniel_leader_m.png",
+	"dip_eduardo": "char_diplomat_m.png",
+	"viktor": "char_security_m.png",
+	"sgt_renato": "char_security_m.png",
+	"des_bruno": "char_soldier_m.png"
+}
+
 var resident: ResidentData
 var mode: RigMode = RigMode.WAITING
 var silhouette_mix: float = 0.0
@@ -27,6 +86,7 @@ var _walk_phase: float = 0.0
 var _walk_blend: float = 0.0
 var _cough_phase: float = 0.0
 var _is_pair_sprite: bool = false
+var _last_sprite_file: String = ""
 
 var _sprite: Sprite2D
 var _shader_mat: ShaderMaterial
@@ -78,30 +138,18 @@ func _is_female_resident(r: ResidentData) -> bool:
 func _pick_sprite_file(r: ResidentData) -> String:
 	if r.is_pair:
 		return "char_father_child.png"
-	var fem: bool = _is_female_resident(r)
-	if fem:
-		if r.profession_tag == "medic":
-			return "char_medic_f.png"
-		if r.profession_tag in ["nuclear_scientist", "biologist"]:
-			return "char_scientist_f.png"
-		return "char_civilian_f.png"
+	if ICONIC_SPRITE_MAP.has(r.id):
+		var chosen: String = String(ICONIC_SPRITE_MAP[r.id])
+		if chosen != _last_sprite_file:
+			return chosen
 
-	match r.profession_tag:
-		"politician", "charismatic_leader":
-			return "char_politician_m.png"
-		"engineer", "nuclear_scientist":
-			return "char_engineer_m.png"
-		"computer_scientist":
-			return "char_tech_m.png"
-		"medic", "biologist":
-			return "char_politician_m.png" if absi(r.id.hash()) % 2 == 0 else "char_tech_m.png"
-		_:
-			var h: int = absi(r.id.hash()) % 3
-			if h == 0:
-				return "char_security_m.png"
-			elif h == 1:
-				return "char_tech_m.png"
-			return "char_engineer_m.png"
+	var fem: bool = _is_female_resident(r)
+	var pool: Array[String] = FEMALE_POOL if fem else MALE_POOL
+	var start_idx: int = absi(r.id.hash() + r.display_name.hash()) % pool.size()
+	var pick: String = pool[start_idx]
+	if pick == _last_sprite_file:
+		pick = pool[(start_idx + 1) % pool.size()]
+	return pick
 
 
 func _apply_resident_visuals() -> void:
@@ -109,13 +157,15 @@ func _apply_resident_visuals() -> void:
 		_sprite.texture = null
 		return
 	var file_name: String = _pick_sprite_file(resident)
+	_last_sprite_file = file_name
 	_is_pair_sprite = (file_name == "char_father_child.png")
 	var tex := _load_char_tex(file_name)
 	_sprite.texture = tex
 	if tex != null:
 		var ts: Vector2 = tex.get_size()
-		# Altura alvo ~352 px na escala 1.0 (pés em y = 0!)
-		var target_h: float = 352.0
+		# Leve variação natural de estatura por personagem (342..362 px)
+		var h_var: float = 0.97 + float(absi(resident.id.hash()) % 7) * 0.01
+		var target_h: float = 352.0 * h_var
 		var sc: float = target_h / maxf(ts.y, 1.0)
 		_sprite.scale = Vector2(sc, sc)
 		_sprite.position = Vector2(0.0, -target_h * 0.49)
@@ -123,11 +173,10 @@ func _apply_resident_visuals() -> void:
 	if _shader_mat != null:
 		_shader_mat.set_shader_parameter("is_pair_sprite", 1.0 if _is_pair_sprite else 0.0)
 		_shader_mat.set_shader_parameter("sick_green", 1.0 if _has_sign("green_tint") else 0.0)
-		# Variação sutil de tom de roupa para cidadãos procedurais sem perder o realismo PS2
 		var is_proc: bool = resident.id.begins_with("civ_")
 		var tint_col: Color = resident.suit_color.lightened(0.35)
 		_shader_mat.set_shader_parameter("coat_tint", Vector3(tint_col.r, tint_col.g, tint_col.b))
-		_shader_mat.set_shader_parameter("coat_tint_mix", 0.34 if is_proc else 0.08)
+		_shader_mat.set_shader_parameter("coat_tint_mix", 0.30 if is_proc else 0.06)
 
 
 func _has_sign(sign_name: String) -> bool:

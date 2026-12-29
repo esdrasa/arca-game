@@ -18,7 +18,8 @@ var resident: ResidentData
 var urgency: float = 0.0
 
 var _station_textures: Array[Texture2D] = []
-var _door_leaf_tex: Texture2D
+var _door_left_tex: Texture2D
+var _door_right_tex: Texture2D
 var _steel_tex: Texture2D
 var _hazard_tex: Texture2D
 var _vu_geiger_tex: Texture2D
@@ -87,7 +88,8 @@ func _load_textures() -> void:
 			var tex := load(p) as Texture2D
 			if tex != null:
 				_station_textures.append(tex)
-	_door_leaf_tex = SkeuoUI.tex("tex_french_door_leaf.png")
+	_door_left_tex = SkeuoUI.tex("tex_french_door_left.png")
+	_door_right_tex = SkeuoUI.tex("tex_french_door_right.png")
 	_steel_tex = SkeuoUI.tex("tex_riveted_rust_steel.png")
 	_hazard_tex = SkeuoUI.tex("tex_hazard_grunge.png")
 	_vu_geiger_tex = SkeuoUI.tex("tex_vu_geiger_face.png")
@@ -560,11 +562,10 @@ func _draw_wagon_door_and_frame() -> void:
 	var left_leaf_x: float = inner_l - slide_dist
 	var right_leaf_x: float = inner_l + half_w + slide_dist
 
-	if _door_leaf_tex != null:
-		# Folha esquerda (borda de borracha e maçaneta voltadas para o centro)
-		c.draw_texture_rect(_door_leaf_tex, Rect2(left_leaf_x, inner_t, half_w, inner_h), false)
-		# Folha direita espelhada horizontalmente (largura negativa) para fechar perfeitamente!
-		c.draw_texture_rect(_door_leaf_tex, Rect2(right_leaf_x + half_w, inner_t, -half_w, inner_h), false)
+	if _door_left_tex != null and _door_right_tex != null:
+		# Folha esquerda desliza para a esquerda; folha direita (textura própria!) desliza para a direita!
+		c.draw_texture_rect(_door_left_tex, Rect2(left_leaf_x, inner_t, half_w, inner_h), false)
+		c.draw_texture_rect(_door_right_tex, Rect2(right_leaf_x, inner_t, half_w, inner_h), false)
 	else:
 		c.draw_rect(Rect2(left_leaf_x, inner_t, half_w, inner_h), Color(0.42, 0.11, 0.10))
 		c.draw_rect(Rect2(right_leaf_x, inner_t, half_w, inner_h), Color(0.42, 0.11, 0.10))

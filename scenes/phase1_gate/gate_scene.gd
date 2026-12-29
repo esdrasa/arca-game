@@ -275,20 +275,20 @@ func _build_ui() -> void:
 	_battery_label = _make_label(Vector2(728, 245), Vector2(514, 22), 14, Color(0.48, 0.98, 0.56))
 	add_child(_battery_label)
 
-	# Botões industriais chanfrados com parafusos (Inspecionar, Geiger, Dossiê, Perguntar)
-	_btn_inspect = _make_rusty_button("🔍 ROSTO", Vector2(726, 271), Vector2(124, 44), Color(0.14, 0.24, 0.24), Color(0.56, 0.98, 0.92), 13)
+	# Botões industriais chanfrados de alto contraste (Inspecionar, Geiger, Dossiê, Perguntar)
+	_btn_inspect = SkeuoUI.make_button("ROSTO", Vector2(726, 271), Vector2(124, 44), "steel", Color(0.84, 1.0, 0.96), 14)
 	_btn_inspect.pressed.connect(_on_inspect_pressed)
 	add_child(_btn_inspect)
 
-	_btn_geiger = _make_rusty_button("GEIGER (6)", Vector2(856, 271), Vector2(126, 44), Color(0.14, 0.24, 0.16), Color(0.52, 0.98, 0.58), 13)
+	_btn_geiger = SkeuoUI.make_button("GEIGER (6)", Vector2(856, 271), Vector2(126, 44), "green", Color(0.88, 1.0, 0.90), 14)
 	_btn_geiger.pressed.connect(_on_geiger_pressed)
 	add_child(_btn_geiger)
 
-	_btn_dossier = _make_rusty_button("DOSSIÊ (7)", Vector2(988, 271), Vector2(126, 44), Color(0.16, 0.20, 0.24), Color(0.68, 0.94, 1.0), 13)
+	_btn_dossier = SkeuoUI.make_button("DOSSIÊ (7)", Vector2(988, 271), Vector2(126, 44), "steel", Color(0.88, 0.96, 1.0), 14)
 	_btn_dossier.pressed.connect(_on_dossier_pressed)
 	add_child(_btn_dossier)
 
-	_btn_interrogate = _make_rusty_button("PERGUNTAR", Vector2(1120, 271), Vector2(124, 44), Color(0.28, 0.20, 0.13), Color(1.0, 0.86, 0.48), 13)
+	_btn_interrogate = SkeuoUI.make_button("PERGUNTAR", Vector2(1120, 271), Vector2(124, 44), "amber", Color(1.0, 0.96, 0.84), 14)
 	_btn_interrogate.pressed.connect(_on_interrogate_pressed)
 	add_child(_btn_interrogate)
 
@@ -314,15 +314,15 @@ func _build_ui() -> void:
 	add_child(_progress_bar)
 
 	# Botões de ação pesada do painel nuclear (Embarcar / Barrar ou Bloquear Invasor / Partir Estação)
-	_btn_approve = SkeuoUI.make_button("EMBARCAR NO VAGÃO", Vector2(726, 488), Vector2(204, 86), "green", Color(0.72, 1.0, 0.78), 15)
+	_btn_approve = SkeuoUI.make_button("EMBARCAR\nNO VAGÃO", Vector2(726, 488), Vector2(204, 86), "green", Color(0.92, 1.0, 0.94), 16)
 	_btn_approve.pressed.connect(_on_approve_pressed)
 	add_child(_btn_approve)
 
-	_btn_reject = SkeuoUI.make_button("BARRAR /\nFECHAR PORTA", Vector2(938, 488), Vector2(182, 86), "red", Color(1.0, 0.78, 0.72), 15)
+	_btn_reject = SkeuoUI.make_button("BARRAR /\nFECHAR PORTA", Vector2(938, 488), Vector2(182, 86), "red", Color(1.0, 0.94, 0.92), 15)
 	_btn_reject.pressed.connect(_on_reject_pressed)
 	add_child(_btn_reject)
 
-	_btn_depart = SkeuoUI.make_button("PARTIR\nESTAÇÃO >>", Vector2(1128, 488), Vector2(116, 86), "amber", Color(1.0, 0.92, 0.68), 13)
+	_btn_depart = SkeuoUI.make_button("PARTIR\nESTAÇÃO >>", Vector2(1128, 488), Vector2(116, 86), "amber", Color(1.0, 0.96, 0.86), 14)
 	_btn_depart.pressed.connect(_on_depart_station_pressed)
 	add_child(_btn_depart)
 
@@ -486,7 +486,7 @@ func _refresh_battery_ui() -> void:
 func _refresh_tool_buttons() -> void:
 	var busy: bool = _active_task != "" or _transition_lock or _phase_finished or _rush_active
 	_btn_inspect.disabled = _transition_lock or _phase_finished or _rush_active
-	_btn_inspect.text = "🔍 SAIR ZOOM" if _inspect_active else "🔍 ROSTO"
+	_btn_inspect.text = "SAIR ZOOM" if _inspect_active else "ZOOM ROSTO"
 	_btn_geiger.disabled = busy or _geiger_checked or _geiger_charges <= 0
 	_btn_geiger.text = "SEM BAT." if _geiger_charges <= 0 else ("GEIGER OK" if _geiger_checked else "GEIGER (%d)" % _geiger_charges)
 	_btn_dossier.disabled = busy or _dossier_checked or _dossier_queries <= 0
