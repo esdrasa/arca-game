@@ -238,7 +238,7 @@ func _build_menu_console() -> void:
 	footer.add_theme_color_override("font_color", Color(0.76, 0.80, 0.74, 0.88))
 	footer.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.02, 0.95))
 	footer.add_theme_constant_override("outline_size", 2)
-	footer.text = "DICA: Na Fase 1, use [ZOOM ROSTO] para inspecionar sintomas e [ESPAÇO] para fechar a porta contra invasores."
+	footer.text = "DICA: Na Fase 1, use [ZOOM ROSTO] para inspecionar sintomas e [ESPAÇO] contra Cachorro, Rato ou Maníaco."
 	add_child(footer)
 
 
@@ -279,7 +279,7 @@ func _build_manual_modal() -> void:
 		"   - [color=#ff6b6b]Contaminados:[/color] olhos vermelhos, pele esverdeada, erupção no pescoço, sangue na boca, tremor.\n" +
 		"   - [color=#ffd166]Espiões:[/color] ponto eletrônico atrás da orelha, receptor piscando no peito, olhar esquivo, suor frio.\n" +
 		"   - [color=#7ae582]Falsos positivos benignos:[/color] sardas, hematoma leve, sangramento nasal simples.\n" +
-		"• [color=#ff595e][b]ALERTA LETAL [ESPAÇO]:[/b][/color] Se um [b]Cachorro Radioativo[/b] ou [b]Maníaco Armado[/b] correr para a porta aberta, feche as portas imediatamente apertando [b]ESPAÇO[/b] (ou clicando em FECHAR PORTA) — se eles entrarem no vagão, é FIM DE JOGO!\n\n" +
+		"• [color=#ff595e][b]ALERTA LETAL [ESPAÇO]:[/b][/color] Se um [b]Cachorro Radioativo[/b], [b]Rato Radioativo[/b] ou [b]Maníaco Armado[/b] correr para a porta aberta, feche as portas imediatamente apertando [b]ESPAÇO[/b] (ou clicando em FECHAR PORTA) — se qualquer um deles entrar no vagão, é FIM DE JOGO!\n\n" +
 		"[color=#ffd166]ETAPA 2 — O CONFINAMENTO NA ARCA #04 (6 SALAS & MINI-GAMES)[/color]\n" +
 		"• Clique nas 6 salas (ou teclas 0–6) para observar seus sobreviventes se movendo pelos elevadores.\n" +
 		"• Durante emergências, enfrente 4 mini-games interativos ([b]Fios KTANE, Rotores, Firewall 3×3 e Válvulas[/b]). Ter o especialista certo torna o mini-game muito mais fácil; sem ele, o desafio fica no modo difícil!\n" +

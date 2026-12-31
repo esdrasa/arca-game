@@ -34,7 +34,7 @@ var haunting_active: bool = false
 var haunting_pacified: bool = false
 var haunting_defeat: bool = false
 var empty_ark_defeat: bool = false
-var phase1_breach_defeat: String = "" # "", "rad_dog", "maniac"
+var phase1_breach_defeat: String = "" # "", "rad_dog", "rad_rat", "maniac"
 var child_cured: bool = false
 var marrow_donor_name: String = ""
 var defeat_reason: String = ""
@@ -262,6 +262,14 @@ func evaluate_defeat() -> Dictionary:
 			"subtitle": "AS PORTAS NÃO FORAM FECHADAS A TEMPO — CABINE COMPROMETIDA",
 			"color": Color(0.58, 0.98, 0.28),
 			"summary": "O cachorro radioativo atravessou a porta aberta do vagão antes que você conseguisse selar as travas. Em segundos, o ataque e a contaminação letal encerraram a viagem nos trilhos."
+		}
+	if phase1_breach_defeat == "rad_rat":
+		return {
+			"kind": "radiation",
+			"title": "VAGÃO INFECTADO — RATO RADIOATIVO",
+			"subtitle": "AS PORTAS NÃO FORAM FECHADAS A TEMPO — SURTO LETAL NA CABINE",
+			"color": Color(0.58, 0.98, 0.28),
+			"summary": "O rato radioativo esgueirou-se pela porta aberta do vagão antes do fechamento das travas. O animal contaminou a cabine confinada e atacou os ocupantes — a viagem terminou nos trilhos antes de chegar à Arca #04."
 		}
 	if phase1_breach_defeat == "maniac":
 		return {
