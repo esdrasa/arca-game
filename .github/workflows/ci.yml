@@ -1,0 +1,35 @@
+name: CI — Testes e Validação Godot
+
+on:
+  push:
+    branches: [ main, android-vertical ]
+  pull_request:
+    branches: [ main, android-vertical ]
+
+jobs:
+  test-and-smoke:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.4
+    steps:
+      - name: Checkout repositório
+        uses: actions/checkout@v4
+
+      - name: Importar recursos headless
+        run: godot --headless --path . --import
+
+      - name: Executar suite de testes e simulação de balanceamento
+        run: godot --headless --path . res://tests/test_runner.tscn
+
+      - name: Smoke test das cenas principais
+        run: |
+          for scene in \
+            res://scenes/menu/main_menu.tscn \
+            res://scenes/intro/intro_scene.tscn \
+            res://scenes/phase1_gate/gate_scene.tscn \
+            res://scenes/phase2_ark/ark_scene.tscn \
+            res://scenes/phase3_ending/ending_scene.tscn \
+            res://scenes/phase3_ending/defeat_scene.tscn; do
+            echo "Testing $scene..."
+            godot --headless --path . --quit-after 10 "$scene"
+          done

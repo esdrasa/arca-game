@@ -15,7 +15,10 @@ var _streams: Dictionary = {}
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_rng.randomize()
+	_volume_percent = SaveManager.volume_percent
+	_muted = SaveManager.muted
 	_player = AudioStreamPlayer.new()
 	_generator = AudioStreamGenerator.new()
 	_generator.mix_rate = _sample_rate
@@ -40,6 +43,7 @@ func _load_wav(key: String, path: String) -> void:
 
 func set_muted(muted: bool) -> void:
 	_muted = muted
+	SaveManager.set_muted(muted)
 	_apply_volume()
 
 
@@ -49,11 +53,17 @@ func is_muted() -> bool:
 
 func set_master_volume_percent(pct: float) -> void:
 	_volume_percent = clampf(pct, 0.0, 100.0)
+	SaveManager.set_volume(_volume_percent)
 	_apply_volume()
 
 
 func get_master_volume_percent() -> float:
 	return _volume_percent
+
+
+func vibrate(duration_ms: int) -> void:
+	if SaveManager.vibration_enabled and duration_ms > 0:
+		Input.vibrate_handheld(duration_ms)
 
 
 func _apply_volume() -> void:

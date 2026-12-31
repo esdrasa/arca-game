@@ -47,7 +47,11 @@ var _hardware_overlay: Control
 
 var _manual_modal: Control
 var _options_modal: Control
+var _gallery_modal: Control
+var _gallery_body: RichTextLabel
 var _btn_mute: Button
+var _btn_vib: Button
+var _btn_motion: Button
 var _vol_slider: HSlider
 var _vol_value_lbl: Label
 
@@ -60,19 +64,29 @@ func _ready() -> void:
 	_build_dithered_background()
 	_build_menu_console()
 	_build_manual_modal()
+	_build_gallery_modal()
 	_build_options_modal()
+
+
+func handle_back_pressed() -> void:
+	if _starting:
+		return
+	if _manual_modal.visible:
+		_manual_modal.visible = false
+		AudioManager.play_click()
+	elif _options_modal.visible:
+		_options_modal.visible = false
+		AudioManager.play_click()
+	elif _gallery_modal.visible:
+		_gallery_modal.visible = false
+		AudioManager.play_click()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _starting:
 		return
 	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-		if _manual_modal.visible:
-			_manual_modal.visible = false
-			AudioManager.play_click()
-		elif _options_modal.visible:
-			_options_modal.visible = false
-			AudioManager.play_click()
+		handle_back_pressed()
 
 
 func _load_assets() -> void:
@@ -171,7 +185,7 @@ func _build_menu_console() -> void:
 	ver_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	ver_lbl.add_theme_font_size_override("font_size", 18)
 	ver_lbl.add_theme_color_override("font_color", Color(0.48, 0.96, 0.58))
-	ver_lbl.text = "v1.0 MOBILE"
+	ver_lbl.text = "v1.1 MOBILE"
 	add_child(ver_lbl)
 
 	# Console inferior de comando (y=672..1542 — 870px de altura, fontes grandes!)
@@ -211,7 +225,9 @@ func _build_menu_console() -> void:
 	sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sub_lbl.add_theme_font_size_override("font_size", 19)
 	sub_lbl.add_theme_color_override("font_color", Color(0.78, 0.96, 0.80))
-	sub_lbl.text = "36 Estações. 8 Vagas. Escolhas morais, intriga política e sobrevivência nuclear."
+	sub_lbl.text = "%d Estações. %d Vagas. Escolhas morais, intriga política e sobrevivência nuclear." % [
+		GameState.TOTAL_STATIONS, GameState.MAX_ARK_SLOTS
+	]
 	title_crt.add_child(sub_lbl)
 
 	# Sub-painel de hardware vivo (VU + Osciloscópio + Knobs + LEDs)
@@ -222,48 +238,74 @@ func _build_menu_console() -> void:
 	_hardware_overlay.draw.connect(_draw_console_instruments)
 	console.add_child(_hardware_overlay)
 
-	# Botões grandes e bem legíveis para toque!
-	var btn_start := SkeuoUI.make_button("▶  INICIAR EXPEDIÇÃO (COM INTRO)", Vector2(24, 380), Vector2(640, 92), "green", Color(0.94, 1.0, 0.96), 23)
-	btn_start.pressed.connect(_on_start_with_intro)
-	console.add_child(btn_start)
+	# Botões grandes e bem legíveis para toque! (Se intro já foi vista, prioriza ir direto aos trilhos)
+	if SaveManager.intro_seen:
+		var btn_direct_main := SkeuoUI.make_button("▶  NOVA EXPEDIÇÃO (TRILHOS — FASE 1)", Vector2(24, 372), Vector2(640, 86), "green", Color(0.94, 1.0, 0.96), 22)
+		btn_direct_main.pressed.connect(_on_start_direct)
+		console.add_child(btn_direct_main)
 
-	var btn_direct := SkeuoUI.make_button("⚡  IR DIRETO AOS TRILHOS (FASE 1)", Vector2(24, 488), Vector2(640, 82), "amber", Color(1.0, 0.96, 0.86), 21)
-	btn_direct.pressed.connect(_on_start_direct)
-	console.add_child(btn_direct)
+		var btn_rewatch_intro := SkeuoUI.make_button("🎬  REVER INTRO NARRATIVA", Vector2(24, 468), Vector2(640, 72), "amber", Color(1.0, 0.96, 0.86), 20)
+		btn_rewatch_intro.pressed.connect(_on_start_with_intro)
+		console.add_child(btn_rewatch_intro)
+	else:
+		var btn_start := SkeuoUI.make_button("▶  INICIAR EXPEDIÇÃO (COM INTRO)", Vector2(24, 372), Vector2(640, 86), "green", Color(0.94, 1.0, 0.96), 23)
+		btn_start.pressed.connect(_on_start_with_intro)
+		console.add_child(btn_start)
 
-	var btn_manual := SkeuoUI.make_button("📖  MANUAL DE CAMPO", Vector2(24, 586), Vector2(312, 80), "steel", Color(0.92, 0.96, 0.94), 19)
+		var btn_direct := SkeuoUI.make_button("⚡  IR DIRETO AOS TRILHOS (FASE 1)", Vector2(24, 468), Vector2(640, 72), "amber", Color(1.0, 0.96, 0.86), 20)
+		btn_direct.pressed.connect(_on_start_direct)
+		console.add_child(btn_direct)
+
+	var unlocked_n: int = SaveManager.get_unlocked_endings_count()
+	var btn_gallery := SkeuoUI.make_button("🏆  FINAIS (%d/%d)" % [unlocked_n, Tags.ALL_ENDINGS.size()], Vector2(24, 552), Vector2(312, 74), "amber", Color(1.0, 0.96, 0.86), 19)
+	btn_gallery.pressed.connect(func() -> void:
+		AudioManager.play_click()
+		_manual_modal.visible = false
+		_options_modal.visible = false
+		_refresh_gallery_ui()
+		_gallery_modal.visible = true
+	)
+	console.add_child(btn_gallery)
+
+	var btn_manual := SkeuoUI.make_button("📖  MANUAL", Vector2(352, 552), Vector2(312, 74), "steel", Color(0.92, 0.96, 0.94), 19)
 	btn_manual.pressed.connect(func() -> void:
 		AudioManager.play_click()
 		_options_modal.visible = false
+		_gallery_modal.visible = false
 		_manual_modal.visible = true
 	)
 	console.add_child(btn_manual)
 
-	var btn_options := SkeuoUI.make_button("⚙  OPÇÕES & ÁUDIO", Vector2(352, 586), Vector2(312, 80), "steel", Color(0.92, 0.96, 0.94), 19)
+	var btn_options := SkeuoUI.make_button("⚙  OPÇÕES", Vector2(24, 638), Vector2(312, 74), "steel", Color(0.92, 0.96, 0.94), 19)
 	btn_options.pressed.connect(func() -> void:
 		AudioManager.play_click()
 		_manual_modal.visible = false
+		_gallery_modal.visible = false
 		_refresh_options_ui()
 		_options_modal.visible = true
 	)
 	console.add_child(btn_options)
 
-	var btn_quit := SkeuoUI.make_button("✕  ENCERRAR SISTEMA", Vector2(24, 682), Vector2(640, 74), "red", Color(1.0, 0.92, 0.90), 20)
+	var btn_quit := SkeuoUI.make_button("✕  SAIR", Vector2(352, 638), Vector2(312, 74), "red", Color(1.0, 0.92, 0.90), 19)
 	btn_quit.pressed.connect(func() -> void:
 		AudioManager.play_door_slam()
 		await get_tree().create_timer(0.18).timeout
-		get_tree().quit()
+		if is_inside_tree():
+			get_tree().quit()
 	)
 	console.add_child(btn_quit)
 
 	var tip_lbl := Label.new()
-	tip_lbl.position = Vector2(24, 774)
-	tip_lbl.size = Vector2(640, 62)
+	tip_lbl.position = Vector2(24, 728)
+	tip_lbl.size = Vector2(640, 108)
 	tip_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tip_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tip_lbl.add_theme_font_size_override("font_size", 17)
-	tip_lbl.add_theme_color_override("font_color", Color(0.86, 0.88, 0.80))
-	tip_lbl.text = "DICA: Use [ZOOM ROSTO] para inspecionar sintomas e bata em [FECHAR PORTA] contra Cachorro, Rato ou Maníaco!"
+	tip_lbl.add_theme_font_size_override("font_size", 16)
+	tip_lbl.add_theme_color_override("font_color", Color(0.84, 0.90, 0.80))
+	var stats_line: String = "Partidas: %d | Vitórias: %d | Ameaças Barradas: %d | Espiões Barrados: %d" % [
+		SaveManager.runs_played, SaveManager.victories, SaveManager.threats_blocked, SaveManager.spies_rejected
+	]
+	tip_lbl.text = "%s\nDICA: Use [ZOOM ROSTO] para inspecionar sinais e [FECHAR PORTA] contra invasores!" % stats_line
 	console.add_child(tip_lbl)
 
 
@@ -297,7 +339,7 @@ func _build_manual_modal() -> void:
 	body.add_theme_font_size_override("normal_font_size", 20)
 	body.add_theme_color_override("default_color", Color(0.80, 0.98, 0.84))
 	body.text = (
-		"[color=#ffd166][b]ETAPA 1 — O VAGÃO NOS TRILHOS (36 ESTAÇÕES / 8 VAGAS)[/b][/color]\n" +
+		"[color=#ffd166][b]ETAPA 1 — O VAGÃO NOS TRILHOS (%d ESTAÇÕES / %d VAGAS)[/b][/color]\n" % [GameState.TOTAL_STATIONS, GameState.MAX_ARK_SLOTS] +
 		"• Você comanda o último vagão blindado até a Arca #04 antes da onda de choque.\n" +
 		"• Bateria do [b]GEIGER (6)[/b] e acessos ao [b]DOSSIÊ (7)[/b] são limitados!\n" +
 		"• Toque em [color=#72efdd][b]ZOOM ROSTO[/b][/color] (grátis) para inspecionar sinais visuais:\n" +
@@ -305,12 +347,12 @@ func _build_manual_modal() -> void:
 		"   - [color=#ffd166]Espiões:[/color] ponto eletrônico na orelha, receptor piscando no peito, olhar esquivo, suor frio.\n" +
 		"   - [color=#7ae582]Benignos:[/color] sardas, hematoma leve, sangramento nasal simples.\n" +
 		"• [color=#ff595e][b]PERIGO LETAL:[/b][/color] Se um [b]Cachorro Radioativo[/b], [b]Rato Radioativo[/b] ou [b]Maníaco Armado[/b] investir contra a porta aberta, toque rápido em [b]FECHAR PORTA![/b] — se qualquer um deles entrar, é FIM DE JOGO!\n\n" +
-		"[color=#ffd166][b]ETAPA 2 — A ARCA SUBTERRÂNEA (6 SALAS & MINI-GAMES)[/b][/color]\n" +
+		"[color=#ffd166][b]ETAPA 2 — A ARCA SUBTERRÂNEA (%d CICLOS & 6 MINI-GAMES)[/b][/color]\n" % GameState.TOTAL_CYCLES +
 		"• Toque em qualquer uma das 6 salas (em 3 andares) para dar zoom nos sobreviventes.\n" +
-		"• Nas emergências, resolva 4 mini-games táteis ([b]Fios, Osciloscópios, Teclado 3×3 e Válvulas[/b]). Com o especialista certo, o modo é FÁCIL; sem ele, o desafio sobe ao modo DIFÍCIL!\n" +
-		"• Equilibre Energia, Suprimentos, Moral, Política e Radiação — e cuidado com o que pode entrar nas sombras da Arca.\n\n" +
-		"[color=#ffd166][b]ETAPA 3 — A ABERTURA DA ARCA[/b][/color]\n" +
-		"• Suas decisões definem o final: Novo Amanhecer, Mundo Destruído, Mutantes Radioativos, Império do Déspota ou o Final Secreto da Cura."
+		"• Nas emergências, resolva 6 mini-games táteis ([b]Fios, Osciloscópios, Teclado 3×3, Válvulas, Scanner de Descontaminação e Sintonizador de Rádio[/b]). Com o especialista certo, o modo é mais acessível; perdê-lo eleva o desafio ao extremo!\n" +
+		"• O botão Voltar do celular ou o botão [b]⏸[/b] pausam a partida com segurança.\n\n" +
+		"[color=#ffd166][b]ETAPA 3 — A ABERTURA DA ARCA (6 FINAIS)[/b][/color]\n" +
+		"• Suas decisões definem o final em 4 Atos: Novo Amanhecer, Sobreviventes das Cinzas, Os Últimos Náufragos, Futuro Radioativo, Pax Tecnocrática ou o Final Secreto da Cura."
 	)
 	crt.add_child(body)
 
@@ -322,6 +364,73 @@ func _build_manual_modal() -> void:
 	frame.add_child(btn_close)
 
 
+func _build_gallery_modal() -> void:
+	_gallery_modal = ColorRect.new()
+	_gallery_modal.color = Color(0.02, 0.025, 0.025, 0.92)
+	_gallery_modal.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_gallery_modal.visible = false
+	add_child(_gallery_modal)
+
+	var frame := SkeuoUI.make_panel(Vector2(18, 86), Vector2(684, 1388), "riveted")
+	_gallery_modal.add_child(frame)
+	frame.add_child(SkeuoUI.make_hazard_strip(Vector2(14, 8), Vector2(656, 8), 0.85))
+
+	var crt := SkeuoUI.make_panel(Vector2(20, 26), Vector2(644, 1228), "crt_green")
+	frame.add_child(crt)
+
+	var title := Label.new()
+	title.position = Vector2(18, 18)
+	title.size = Vector2(608, 44)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 27)
+	title.add_theme_color_override("font_color", Color(0.98, 0.80, 0.34))
+	title.text = "🏆 GALERIA DE FINAIS & ARQUIVOS"
+	crt.add_child(title)
+
+	_gallery_body = RichTextLabel.new()
+	_gallery_body.position = Vector2(22, 74)
+	_gallery_body.size = Vector2(600, 1134)
+	_gallery_body.bbcode_enabled = true
+	_gallery_body.add_theme_font_size_override("normal_font_size", 19)
+	_gallery_body.add_theme_color_override("default_color", Color(0.84, 0.98, 0.86))
+	crt.add_child(_gallery_body)
+
+	var btn_close := SkeuoUI.make_button("VOLTAR AO MENU", Vector2(122, 1278), Vector2(440, 84), "amber", Color(1.0, 0.96, 0.86), 22)
+	btn_close.pressed.connect(func() -> void:
+		AudioManager.play_click()
+		_gallery_modal.visible = false
+	)
+	frame.add_child(btn_close)
+
+
+func _refresh_gallery_ui() -> void:
+	if _gallery_body == null:
+		return
+	var lines: Array[String] = []
+	lines.append("[color=#ffd166][b]FINAIS DESBLOQUEADOS (%d / %d)[/b][/color]\n" % [
+		SaveManager.get_unlocked_endings_count(), Tags.ALL_ENDINGS.size()
+	])
+	for item: Dictionary in Tags.ALL_ENDINGS:
+		var eid: String = String(item["id"])
+		var unlocked: bool = SaveManager.is_ending_unlocked(eid)
+		if unlocked:
+			var col: Color = item["color"]
+			lines.append("[color=#%s]✔ [b]%s[/b][/color]\n   [color=#b8d8c2]Desbloqueado! %s[/color]\n" % [
+				col.to_html(false), String(item["title"]), String(item["hint"])
+			])
+		else:
+			lines.append("[color=#889690]🔒 [b]??? — FINAL BLOQUEADO[/b][/color]\n   [color=#6e7c76]Pista: %s[/color]\n" % String(item["hint"]))
+
+	lines.append("\n[color=#ffd166][b]REGISTRO DE CARREIRA DO OPERADOR[/b][/color]")
+	lines.append("• Expedições iniciadas: [b]%d[/b]" % SaveManager.runs_played)
+	lines.append("• Aberturas concluídas (vitórias): [b]%d[/b]  |  Derrotas: [b]%d[/b]" % [SaveManager.victories, SaveManager.defeats])
+	lines.append("• Recorde de sobreviventes vivos: [b]%d / %d[/b]" % [SaveManager.best_survivors, GameState.MAX_ARK_SLOTS])
+	lines.append("• Ameaças barradas na porta: [b]%d[/b]" % SaveManager.threats_blocked)
+	lines.append("• Espiões recusados nos trilhos: [b]%d[/b]" % SaveManager.spies_rejected)
+	lines.append("• Vezes que a família com a criança sobreviveu: [b]%d[/b]" % SaveManager.family_saved_count)
+	_gallery_body.text = "\n".join(lines)
+
+
 func _build_options_modal() -> void:
 	_options_modal = ColorRect.new()
 	_options_modal.color = Color(0.02, 0.025, 0.025, 0.90)
@@ -329,11 +438,11 @@ func _build_options_modal() -> void:
 	_options_modal.visible = false
 	add_child(_options_modal)
 
-	var frame := SkeuoUI.make_panel(Vector2(34, 420), Vector2(652, 620), "riveted")
+	var frame := SkeuoUI.make_panel(Vector2(34, 300), Vector2(652, 860), "riveted")
 	_options_modal.add_child(frame)
 	frame.add_child(SkeuoUI.make_hazard_strip(Vector2(14, 8), Vector2(624, 8), 0.85))
 
-	var crt := SkeuoUI.make_panel(Vector2(22, 28), Vector2(608, 446), "crt_amber")
+	var crt := SkeuoUI.make_panel(Vector2(22, 28), Vector2(608, 690), "crt_amber")
 	frame.add_child(crt)
 
 	var title := Label.new()
@@ -342,11 +451,11 @@ func _build_options_modal() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 28)
 	title.add_theme_color_override("font_color", Color(0.98, 0.80, 0.34))
-	title.text = "OPÇÕES DE ÁUDIO"
+	title.text = "OPÇÕES, ÁUDIO & ACESSIBILIDADE"
 	crt.add_child(title)
 
 	var vol_lbl := Label.new()
-	vol_lbl.position = Vector2(32, 98)
+	vol_lbl.position = Vector2(32, 94)
 	vol_lbl.size = Vector2(340, 32)
 	vol_lbl.add_theme_font_size_override("font_size", 21)
 	vol_lbl.add_theme_color_override("font_color", Color(0.94, 0.94, 0.88))
@@ -354,7 +463,7 @@ func _build_options_modal() -> void:
 	crt.add_child(vol_lbl)
 
 	_vol_value_lbl = Label.new()
-	_vol_value_lbl.position = Vector2(444, 98)
+	_vol_value_lbl.position = Vector2(444, 94)
 	_vol_value_lbl.size = Vector2(130, 32)
 	_vol_value_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_vol_value_lbl.add_theme_font_size_override("font_size", 22)
@@ -362,7 +471,7 @@ func _build_options_modal() -> void:
 	crt.add_child(_vol_value_lbl)
 
 	_vol_slider = HSlider.new()
-	_vol_slider.position = Vector2(32, 146)
+	_vol_slider.position = Vector2(32, 138)
 	_vol_slider.size = Vector2(544, 46)
 	_vol_slider.min_value = 0.0
 	_vol_slider.max_value = 100.0
@@ -374,7 +483,7 @@ func _build_options_modal() -> void:
 	)
 	crt.add_child(_vol_slider)
 
-	_btn_mute = SkeuoUI.make_button("ÁUDIO: LIGADO", Vector2(32, 222), Vector2(544, 78), "green", Color(0.92, 1.0, 0.94), 22)
+	_btn_mute = SkeuoUI.make_button("ÁUDIO: LIGADO", Vector2(32, 206), Vector2(544, 76), "green", Color(0.92, 1.0, 0.94), 21)
 	_btn_mute.pressed.connect(func() -> void:
 		AudioManager.set_muted(not AudioManager.is_muted())
 		_refresh_options_ui()
@@ -382,13 +491,41 @@ func _build_options_modal() -> void:
 	)
 	crt.add_child(_btn_mute)
 
-	var btn_test := SkeuoUI.make_button("TESTAR DETECTOR GEIGER", Vector2(32, 322), Vector2(544, 74), "steel", Color(0.92, 0.96, 0.94), 20)
+	_btn_vib = SkeuoUI.make_button("VIBRAÇÃO TÁTIL: LIGADA", Vector2(32, 300), Vector2(544, 76), "green", Color(0.92, 1.0, 0.94), 20)
+	_btn_vib.pressed.connect(func() -> void:
+		SaveManager.set_vibration(not SaveManager.vibration_enabled)
+		_refresh_options_ui()
+		AudioManager.play_click()
+		AudioManager.vibrate(40)
+	)
+	crt.add_child(_btn_vib)
+
+	_btn_motion = SkeuoUI.make_button("REDUZIR TREMORES/FLASHES: NÃO", Vector2(32, 394), Vector2(544, 76), "steel", Color(0.92, 0.96, 0.94), 19)
+	_btn_motion.pressed.connect(func() -> void:
+		SaveManager.set_reduce_motion(not SaveManager.reduce_motion)
+		_refresh_options_ui()
+		AudioManager.play_click()
+	)
+	crt.add_child(_btn_motion)
+
+	var btn_test := SkeuoUI.make_button("TESTAR GEIGER + VIBRAÇÃO", Vector2(32, 492), Vector2(544, 74), "steel", Color(0.92, 0.96, 0.94), 20)
 	btn_test.pressed.connect(func() -> void:
 		AudioManager.play_geiger(0.65)
+		AudioManager.vibrate(35)
 	)
 	crt.add_child(btn_test)
 
-	var btn_close := SkeuoUI.make_button("VOLTAR AO MENU", Vector2(126, 502), Vector2(400, 84), "amber", Color(1.0, 0.96, 0.86), 22)
+	var save_note := Label.new()
+	save_note.position = Vector2(32, 594)
+	save_note.size = Vector2(544, 62)
+	save_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	save_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	save_note.add_theme_font_size_override("font_size", 16)
+	save_note.add_theme_color_override("font_color", Color(0.76, 0.90, 0.78))
+	save_note.text = "Todas as preferências e finais desbloqueados são salvos automaticamente no aparelho."
+	crt.add_child(save_note)
+
+	var btn_close := SkeuoUI.make_button("VOLTAR AO MENU", Vector2(126, 744), Vector2(400, 84), "amber", Color(1.0, 0.96, 0.86), 22)
 	btn_close.pressed.connect(func() -> void:
 		AudioManager.play_click()
 		_options_modal.visible = false
@@ -401,11 +538,19 @@ func _refresh_options_ui() -> void:
 	if _vol_value_lbl != null:
 		_vol_value_lbl.text = "%d%%" % int(AudioManager.get_master_volume_percent())
 	if _vol_slider != null:
-		_vol_slider.value = AudioManager.get_master_volume_percent()
+		_vol_slider.set_value_no_signal(AudioManager.get_master_volume_percent())
 	if _btn_mute != null:
 		var m: bool = AudioManager.is_muted()
 		_btn_mute.text = "ÁUDIO: MUDO" if m else "ÁUDIO: LIGADO"
-		SkeuoUI.style_button(_btn_mute, "red" if m else "green", Color(0.96, 0.98, 0.94), 22)
+		SkeuoUI.style_button(_btn_mute, "red" if m else "green", Color(0.96, 0.98, 0.94), 21)
+	if _btn_vib != null:
+		var v: bool = SaveManager.vibration_enabled
+		_btn_vib.text = "VIBRAÇÃO TÁTIL: LIGADA" if v else "VIBRAÇÃO TÁTIL: DESLIGADA"
+		SkeuoUI.style_button(_btn_vib, "green" if v else "steel", Color(0.96, 0.98, 0.94), 20)
+	if _btn_motion != null:
+		var rm: bool = SaveManager.reduce_motion
+		_btn_motion.text = "REDUZIR TREMORES/FLASHES: SIM" if rm else "REDUZIR TREMORES/FLASHES: NÃO"
+		SkeuoUI.style_button(_btn_motion, "amber" if rm else "steel", Color(0.96, 0.98, 0.94), 19)
 
 
 func _on_start_with_intro() -> void:
@@ -421,13 +566,18 @@ func _launch_target(scene_path: String) -> void:
 		return
 	_starting = true
 	AudioManager.play_door_slam()
-	_shake = 10.0
+	AudioManager.vibrate(40)
+	_shake = 0.0 if SaveManager.reduce_motion else 10.0
 	var tw := create_tween()
 	tw.set_trans(Tween.TRANS_QUAD)
 	tw.set_ease(Tween.EASE_IN)
 	tw.tween_property(self, "_door_open", 0.0, 0.34)
 	await tw.finished
-	await get_tree().create_timer(0.16).timeout
+	if not is_inside_tree():
+		return
+	await get_tree().create_timer(0.16, false).timeout
+	if not is_inside_tree():
+		return
 	get_tree().change_scene_to_file(scene_path)
 
 
@@ -452,8 +602,9 @@ func _process(delta: float) -> void:
 
 	_next_blast -= delta
 	if _next_blast <= 0.0:
-		_blast_flash = 0.65
-		_shake = 6.0
+		if not SaveManager.reduce_motion:
+			_blast_flash = 0.65
+			_shake = 6.0
 		_next_blast = _rng.randf_range(9.0, 16.0)
 
 	if _blast_flash > 0.0:

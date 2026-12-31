@@ -67,7 +67,7 @@ var _btn_end_continue: Button
 func _ready() -> void:
 	_rng.randomize()
 	GameState.reset_run()
-	_stops = CandidatesFactory.create_station_stops()
+	_stops = CandidatesFactory.create_station_stops(GameState.run_seed)
 	_build_ui()
 	_rail_view.reset_track(_stops.size())
 	_load_current_stop()
@@ -144,7 +144,10 @@ func _process_active_task(delta: float) -> void:
 		_portrait.update_geiger_animation(p)
 		if _task_tick_accum >= 0.22:
 			_task_tick_accum = 0.0
-			AudioManager.play_geiger(clampf(r.radiation_msv / 4.2, 0.12, 1.0))
+			var danger: float = clampf(r.radiation_msv / 4.2, 0.12, 1.0)
+			AudioManager.play_geiger(danger)
+			if r.radiation_msv >= 2.2:
+				AudioManager.vibrate(20)
 		if p >= 1.0:
 			_geiger_checked = true
 			_active_task = ""
@@ -218,9 +221,13 @@ func _build_ui() -> void:
 	_led_header.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	add_child(_led_header)
 
-	_top_stats = _make_label(Vector2(186, 40), Vector2(522, 34), 19, Color(0.48, 0.98, 0.58))
+	_top_stats = _make_label(Vector2(182, 40), Vector2(464, 34), 18, Color(0.48, 0.98, 0.58))
 	_top_stats.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	add_child(_top_stats)
+
+	var btn_pause := SkeuoUI.make_button("⏸", Vector2(654, 34), Vector2(54, 46), "steel", Color(0.96, 0.98, 0.92), 20)
+	btn_pause.pressed.connect(PauseManager.open_pause)
+	add_child(btn_pause)
 
 	_shockwave_lbl = _make_label(Vector2(16, 90), Vector2(316, 28), 17, Color(0.98, 0.54, 0.28))
 	add_child(_shockwave_lbl)
@@ -394,7 +401,14 @@ func _load_current_stop() -> void:
 		"PASSAPORTE: [color=%s]%s[/color]%s" % [doc_color, r.doc_status, extra_txt]
 	)
 
-	_terminal_label.text = "[color=#4ef570]> TERMINAL ATIVO // ESTAÇÃO E%02d.\n> Use [ZOOM ROSTO] (grátis), gerencie Geiger/Dossiê e vigie invasores![/color]" % (_stop_idx + 1)
+	if _stop_idx == 0 and not SaveManager.tutorial_seen:
+		_terminal_label.text = (
+			"[color=#72efdd]> GUIA RÁPIDO (ESTAÇÃO 01):[/color]\n" +
+			"[color=#4ef570]> 1) Toque em [ZOOM ROSTO] (grátis) para checar olhos/pele/fios.\n" +
+			"> 2) Economize GEIGER e DOSSIÊ — e feche a porta rápido contra invasores![/color]"
+		)
+	else:
+		_terminal_label.text = "[color=#4ef570]> TERMINAL ATIVO // ESTAÇÃO E%02d.\n> Use [ZOOM ROSTO] (grátis), gerencie Geiger/Dossiê e vigie invasores![/color]" % (_stop_idx + 1)
 
 	_refresh_battery_ui()
 	_refresh_tool_buttons()
@@ -409,8 +423,8 @@ func _load_current_stop() -> void:
 func _schedule_rush_threat(threat: String) -> void:
 	var stop_snapshot: int = _stop_idx
 	var delay: float = _rng.randf_range(0.35, 2.10)
-	await get_tree().create_timer(delay).timeout
-	if _phase_finished or _transition_lock or _stop_idx != stop_snapshot:
+	await get_tree().create_timer(delay, false).timeout
+	if not is_inside_tree() or _phase_finished or _transition_lock or _stop_idx != stop_snapshot:
 		return
 	_cancel_active_task()
 	_rush_active = true
@@ -439,6 +453,8 @@ func _on_block_rush() -> void:
 		return
 	_rush_active = false
 	_transition_lock = true
+	SaveManager.record_threat_blocked()
+	AudioManager.vibrate(50)
 	_portrait.block_rush_threat()
 	if _rush_kind == "maniac":
 		_terminal_label.text = "[color=#55ff7a]> REFLEXO RÁPIDO! Você bateu as portas na cara do maníaco armado!\n> O vagão escapa para a próxima estação...[/color]"
@@ -446,11 +462,15 @@ func _on_block_rush() -> void:
 		_terminal_label.text = "[color=#55ff7a]> POR UM TRIZ! Portas seladas antes de o cachorro radioativo pular!\n> O vagão avança pelos trilhos...[/color]"
 	else:
 		_terminal_label.text = "[color=#55ff7a]> REFLEXO RÁPIDO! Você fechou as portas e barrou o rato radioativo!\n> O vagão avança pelos trilhos...[/color]"
-	await get_tree().create_timer(0.90).timeout
+	await get_tree().create_timer(0.90, false).timeout
+	if not is_inside_tree():
+		return
 	_portrait.clear_rush_threat()
 	_btn_reject.text = "BARRAR /\nFECHAR PORTA"
 	_rail_view.animate_reject_and_advance(_stop_idx + 1)
 	await _portrait.play_reject_and_drive_sequence("", false)
+	if not is_inside_tree():
+		return
 	_stop_idx += 1
 	_person_in_stop_idx = 0
 	_load_current_stop()
@@ -461,6 +481,7 @@ func _on_rush_breached() -> void:
 	_transition_lock = true
 	_portrait.trigger_blast_flash(1.0)
 	AudioManager.play_distant_explosion()
+	AudioManager.vibrate(380)
 
 	_phase_finished = true
 	GameState.phase1_breach_defeat = _rush_kind
@@ -474,7 +495,9 @@ func _on_rush_breached() -> void:
 		GameState.defeat_reason = "O maníaco armado forçou entrada no vagão."
 		_terminal_label.text = "[color=#ff3b30]> ☠ FIM DE JOGO: O MANÍACO ARMADO FORÇOU ENTRADA!\n> OPERADOR ABATIDO...[/color]"
 	_refresh_tool_buttons()
-	await get_tree().create_timer(1.35).timeout
+	await get_tree().create_timer(1.35, false).timeout
+	if not is_inside_tree():
+		return
 	get_tree().change_scene_to_file("res://scenes/phase3_ending/defeat_scene.tscn")
 
 
@@ -581,11 +604,11 @@ func _refresh_terminal() -> void:
 		return
 	var lines: Array[String] = []
 	if _geiger_checked:
-		var status: String = "[color=#55ff7a]SEGURO[/color]"
+		var status: String = "[color=#55ff7a][✔ SEGURO][/color]"
 		if r.radiation_msv >= 2.5:
-			status = "[color=#ff595e]PERIGO / CONTAMINADO![/color]"
+			status = "[color=#ff595e][☢ PERIGO / CONTAMINADO!][/color]"
 		elif r.radiation_msv >= 1.2:
-			status = "[color=#ffd166]EXPOSIÇÃO LEVE[/color]"
+			status = "[color=#ffd166][▲ EXPOSIÇÃO LEVE][/color]"
 		lines.append("> GEIGER: %.1f mSv — %s" % [r.radiation_msv, status])
 	if _dossier_checked:
 		lines.append("> [color=#72efdd]%s[/color]" % r.dossier_note)
@@ -602,19 +625,26 @@ func _on_approve_pressed() -> void:
 		return
 	_cancel_active_task()
 	_transition_lock = true
+	if _stop_idx == 0:
+		SaveManager.mark_tutorial_seen()
 	GameState.approve_resident(r)
 	_portrait.show_stamp(true)
 	AudioManager.play_stamp_approve()
+	AudioManager.vibrate(20)
 	_refresh_tool_buttons()
 
 	if GameState.approved_residents.size() >= GameState.MAX_ARK_SLOTS:
 		_rail_view.animate_board_and_advance(r, _stop_idx)
-		await get_tree().create_timer(0.45).timeout
+		await get_tree().create_timer(0.45, false).timeout
+		if not is_inside_tree():
+			return
 		_load_current_stop()
 		return
 
 	_rail_view.animate_board_and_advance(r, _stop_idx + 1)
 	await _portrait.play_board_and_drive_sequence()
+	if not is_inside_tree():
+		return
 	_stop_idx += 1
 	_person_in_stop_idx = 0
 	_load_current_stop()
@@ -659,10 +689,15 @@ func _on_reject_pressed() -> void:
 		return
 	_cancel_active_task()
 	_transition_lock = true
+	if _stop_idx == 0:
+		SaveManager.mark_tutorial_seen()
 	var is_child_family: bool = r.has_trait("terminal_illness") or r.is_pair
+	if r.has_trait("spy"):
+		SaveManager.record_spy_rejected()
 	var reject_line: String = _build_reject_line(r)
 	GameState.reject_resident(r)
 	_portrait.show_stamp(false)
+	AudioManager.vibrate(28)
 	_refresh_tool_buttons()
 
 	if is_child_family:
@@ -674,6 +709,8 @@ func _on_reject_pressed() -> void:
 
 	_rail_view.animate_reject_and_advance(_stop_idx + 1)
 	await _portrait.play_reject_and_drive_sequence(reject_line, is_child_family)
+	if not is_inside_tree():
+		return
 	_stop_idx += 1
 	_person_in_stop_idx = 0
 	_load_current_stop()
@@ -694,7 +731,9 @@ func _finish_gate_phase(headline: String) -> void:
 	_portrait.close_doors()
 	_rail_view.animate_final_dash_into_ark()
 	AudioManager.play_distant_explosion()
-	await get_tree().create_timer(0.85).timeout
+	await get_tree().create_timer(0.85, false).timeout
+	if not is_inside_tree():
+		return
 
 	if GameState.approved_residents.is_empty():
 		GameState.empty_ark_defeat = true
@@ -705,17 +744,23 @@ func _finish_gate_phase(headline: String) -> void:
 		return
 
 	var names: Array[String] = []
+	var anomaly_count: int = 0
 	for r: ResidentData in GameState.approved_residents:
 		names.append("• %s (%s)" % [r.display_name, r.profession])
-	var extra_guilt: String = ""
+		if r.has_trait("contaminated") or r.has_trait("spy"):
+			anomaly_count += 1
+	var extra_notes: String = ""
+	if anomaly_count > 0:
+		extra_notes += "\n\n⚠ SENSORES DO VAGÃO: %d leitura(s) biológica(s) ou de rádio anômala(s) detectada(s) a bordo!" % anomaly_count
 	if GameState.rejected_terminal_family:
-		extra_guilt = "\n\n(Você deixou a família com a criança doente para trás na estação.)"
-	_end_summary.text = "%s\n\nEMBARCADOS NA ARCA RESERVA #04 (%d/%d):\n\n%s%s" % [
+		extra_notes += "\n\n(Você deixou a família com a criança doente para trás na estação.)"
+	_end_summary.text = "%s\n\nEMBARCADOS NA ARCA RESERVA #04 (%d/%d) — SEED #%06d:\n\n%s%s" % [
 		headline,
 		GameState.approved_residents.size(),
 		GameState.MAX_ARK_SLOTS,
+		GameState.run_seed,
 		"\n".join(names),
-		extra_guilt
+		extra_notes
 	]
 	_btn_end_continue.text = "SELAR ESCOTILHA -> ENTRAR NA ARCA #04 (FASE 2)"
 	_end_overlay.visible = true

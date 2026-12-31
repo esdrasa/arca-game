@@ -42,15 +42,23 @@ var phase1_breach_defeat: String = "" # "", "rad_dog", "rad_rat", "maniac"
 var child_cured: bool = false
 var marrow_donor_name: String = ""
 var defeat_reason: String = ""
+var run_seed: int = 0
 
 var _rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
 	_rng.randomize()
+	run_seed = _rng.randi_range(100000, 999999)
 
 
-func reset_run() -> void:
+func reset_run(custom_seed: int = 0) -> void:
+	if custom_seed != 0:
+		run_seed = custom_seed
+	else:
+		_rng.randomize()
+		run_seed = _rng.randi_range(100000, 999999)
+	_rng.seed = run_seed
 	approved_residents.clear()
 	rejected_residents.clear()
 	power = 56
@@ -395,8 +403,8 @@ func evaluate_ending() -> Dictionary:
 			]
 		}
 
-	# 2) FUTURO RADIOATIVO CONDENADO (alta radiação interna ou surto fora de controle)
-	if internal_contamination >= 42:
+	# 2) FUTURO RADIOATIVO CONDENADO (radiação interna crítica >= 55% para não esmagar escolhas políticas moderadas)
+	if internal_contamination >= 55:
 		return {
 			"id": "radioactive_doomed",
 			"cinematic_mode": "zombies",

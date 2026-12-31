@@ -42,6 +42,8 @@ func focus_room(room_center: Vector2, zoom_level: float = 1.85, shift_for_panel:
 
 
 func shake(intensity: float = 10.0) -> void:
+	if SaveManager.reduce_motion:
+		return
 	_shake_amount = maxf(_shake_amount, intensity)
 
 

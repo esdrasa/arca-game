@@ -162,7 +162,9 @@ func _apply_slide(idx: int) -> void:
 	_dots_lbl.text = "REGISTRO %d / %d  —  Toque abaixo para avançar" % [idx + 1, SLIDES.size()]
 
 	if idx == SLIDES.size() - 1:
-		_btn_next.text = "ASSUMIR O VAGÃO (36 ESTAÇÕES) ->"
+		_title_lbl.text = "%d ESTAÇÕES. %d VAGAS. ZERO MARGEM." % [GameState.TOTAL_STATIONS, GameState.MAX_ARK_SLOTS]
+		_body_lbl.text = "À frente nos trilhos existem %d estações subterrâneas cheias de civis, maníacos, animais radioativos e infiltrados. Seu vagão comporta apenas %d sobreviventes até a Arca Reserva #04.\nSe as vagas lotarem, o trem parte direto para a porta da Arca." % [GameState.TOTAL_STATIONS, GameState.MAX_ARK_SLOTS]
+		_btn_next.text = "ASSUMIR O VAGÃO (%d ESTAÇÕES) ->" % GameState.TOTAL_STATIONS
 		SkeuoUI.style_button(_btn_next, "green", Color(0.94, 1.0, 0.96), 22)
 	else:
 		_btn_next.text = "PRÓXIMO REGISTRO ->"
@@ -171,9 +173,11 @@ func _apply_slide(idx: int) -> void:
 	if idx == 0:
 		AudioManager.play_siren_pulse()
 	elif idx == 1:
-		_flash_alpha = 0.88
-		_shake = 14.0
+		if not SaveManager.reduce_motion:
+			_flash_alpha = 0.88
+			_shake = 14.0
 		AudioManager.play_distant_explosion()
+		AudioManager.vibrate(120)
 	elif idx == 2:
 		AudioManager.play_data_beep(0.85)
 	elif idx == 3:
@@ -194,6 +198,7 @@ func _enter_phase1() -> void:
 	if _started_gate:
 		return
 	_started_gate = true
+	SaveManager.mark_intro_seen()
 	AudioManager.play_door_slam()
 	get_tree().change_scene_to_file("res://scenes/phase1_gate/gate_scene.tscn")
 

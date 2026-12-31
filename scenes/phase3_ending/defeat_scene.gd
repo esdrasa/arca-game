@@ -15,6 +15,7 @@ func _ready() -> void:
 	_rng.randomize()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_defeat = GameState.evaluate_defeat()
+	SaveManager.record_defeat(String(_defeat.get("kind", "")))
 	if String(_defeat.get("kind", "")) == "haunting":
 		AudioManager.play_ghost_whisper()
 	else:
@@ -23,7 +24,9 @@ func _ready() -> void:
 	_build_ui()
 	var tw := create_tween()
 	tw.tween_property(self, "_powerdown", 1.0, 1.3)
-	await get_tree().create_timer(1.1).timeout
+	await get_tree().create_timer(1.1, false).timeout
+	if not is_inside_tree():
+		return
 	_panel.visible = true
 	_panel.modulate.a = 0.0
 	var tw2 := create_tween()
@@ -43,11 +46,12 @@ func _draw() -> void:
 
 	draw_rect(Rect2(0, 0, w, h), Color(0.03, 0.025, 0.03))
 
-	for i in range(72):
-		var sy: float = _rng.randf_range(0.0, h)
-		var sh: float = _rng.randf_range(1.0, 8.0)
-		var alpha: float = _rng.randf_range(0.04, 0.18)
-		draw_rect(Rect2(0, sy, w, sh), Color(accent.r, accent.g, accent.b, alpha))
+	if not SaveManager.reduce_motion:
+		for i in range(72):
+			var sy: float = _rng.randf_range(0.0, h)
+			var sh: float = _rng.randf_range(1.0, 8.0)
+			var alpha: float = _rng.randf_range(0.04, 0.18)
+			draw_rect(Rect2(0, sy, w, sh), Color(accent.r, accent.g, accent.b, alpha))
 
 	if is_ghost and sin(_time * 13.0) > 0.35:
 		var cx: float = 360.0 + _rng.randf_range(-14.0, 14.0)
@@ -83,7 +87,7 @@ func _build_ui() -> void:
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tag.add_theme_font_size_override("font_size", 18)
 	tag.add_theme_color_override("font_color", Color(0.98, 0.56, 0.44))
-	tag.text = "✕  DERROTA — TRANSMISSÃO ENCERRADA (CICLO %d/%d)  ✕" % [GameState.current_cycle, GameState.TOTAL_CYCLES]
+	tag.text = "✕  DERROTA — CICLO %d/%d  |  SEED #%06d  ✕" % [GameState.current_cycle, GameState.TOTAL_CYCLES, GameState.run_seed]
 	crt.add_child(tag)
 
 	var title := Label.new()

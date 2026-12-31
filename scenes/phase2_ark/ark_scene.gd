@@ -49,8 +49,10 @@ func _ready() -> void:
 	_refresh_hud()
 	EventBus.resources_changed.connect(_refresh_hud)
 
-	var t := get_tree().create_timer(1.1)
+	var t := get_tree().create_timer(1.1, false)
 	await t.timeout
+	if not is_inside_tree():
+		return
 	_trigger_cycle_event()
 
 
@@ -141,17 +143,21 @@ func _build_hud() -> void:
 	_hud_layer.add_child(top_bar)
 	_hud_layer.add_child(SkeuoUI.make_hazard_strip(Vector2(0, 120), Vector2(720, 5), 0.75))
 
-	var top_crt := SkeuoUI.make_panel(Vector2(12, 34), Vector2(696, 80), "crt_green")
+	var top_crt := SkeuoUI.make_panel(Vector2(12, 34), Vector2(634, 80), "crt_green")
 	_hud_layer.add_child(top_crt)
 
 	_top_stats = Label.new()
-	_top_stats.position = Vector2(12, 8)
-	_top_stats.size = Vector2(672, 64)
+	_top_stats.position = Vector2(10, 8)
+	_top_stats.size = Vector2(614, 64)
 	_top_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_top_stats.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_top_stats.add_theme_font_size_override("font_size", 19)
+	_top_stats.add_theme_font_size_override("font_size", 18)
 	_top_stats.add_theme_color_override("font_color", Color(0.56, 0.98, 0.64))
 	top_crt.add_child(_top_stats)
+
+	var btn_pause := SkeuoUI.make_button("⏸", Vector2(654, 34), Vector2(54, 80), "steel", Color(0.96, 0.98, 0.92), 22)
+	btn_pause.pressed.connect(PauseManager.open_pause)
+	_hud_layer.add_child(btn_pause)
 
 	var bot_bar := SkeuoUI.make_panel(Vector2(0, 1320), Vector2(720, 240), "riveted", Color(0.92, 0.90, 0.88))
 	_hud_layer.add_child(bot_bar)
@@ -277,8 +283,9 @@ func _draw_roxy_scare() -> void:
 	var w: float = 720.0
 	var h: float = 1560.0
 	var lunge: float = clampf(_scare_elapsed / _scare_duration, 0.0, 1.0)
-	var jx: float = sin(_scare_time * 68.0) * (10.0 + lunge * 16.0)
-	var jy: float = cos(_scare_time * 54.0) * (8.0 + lunge * 12.0)
+	var j_mult: float = 0.0 if SaveManager.reduce_motion else 1.0
+	var jx: float = sin(_scare_time * 68.0) * (10.0 + lunge * 16.0) * j_mult
+	var jy: float = cos(_scare_time * 54.0) * (8.0 + lunge * 12.0) * j_mult
 
 	c.draw_rect(Rect2(0, 0, w, h), Color(0.02, 0.01, 0.03, 0.88))
 	# Barras de glitch/estática roxa e branca
@@ -312,6 +319,7 @@ func _trigger_roxy_scare() -> void:
 	_scare_overlay.visible = true
 	_camera.shake(22.0)
 	AudioManager.play_roxy_scare()
+	AudioManager.vibrate(260)
 	for actor: ResidentActor in _actors:
 		if actor.data != null and actor.data.alive and not actor.data.has_trait("terminal_illness"):
 			actor.force_reaction(ResidentActor.AnimState.PANIC, "👁", 4.0)
@@ -323,6 +331,7 @@ func _on_scare_flash_pressed() -> void:
 	_scare_active = false
 	_scare_overlay.visible = false
 	AudioManager.play_stamp_approve()
+	AudioManager.vibrate(35)
 	GameState.apply_delta(-6, 0, -4, 0, 0)
 	GameState.haunting_active = false
 	_status_banner.text = "⚡ Holofotes disparados! A presença recuou para os dutos (-6 Energia)."
@@ -389,6 +398,7 @@ func _focus_on_room(room_id: String, for_event: bool = false) -> void:
 	AudioManager.play_click()
 	_focused_room_id = room_id
 	_cross_section.highlighted_room_id = room_id
+	EventBus.room_selected.emit(room_id)
 	var center: Vector2 = _cross_section.get_room_center(room_id)
 	_camera.focus_room(center, 1.15 if for_event else 1.85, for_event)
 	for actor: ResidentActor in _actors:
@@ -398,6 +408,7 @@ func _focus_on_room(room_id: String, for_event: bool = false) -> void:
 func _trigger_cycle_event() -> void:
 	_current_event = EventsFactory.get_event_for_cycle(GameState.current_cycle)
 	GameState.triggered_event_ids.append(_current_event.id)
+	EventBus.crisis_started.emit(_current_event.room_id, _current_event)
 	_awaiting_decision = true
 	_btn_next_cycle.disabled = true
 	_dialogue_idx = 0
@@ -606,6 +617,7 @@ func _apply_event_resolution(opt: Dictionary) -> void:
 
 	var outcome: String = String(opt.get("outcome", "Decisão aplicada.")) + death_note
 	GameState.log_entry(outcome)
+	EventBus.crisis_resolved.emit(_current_event.room_id, outcome)
 
 	for actor: ResidentActor in _actors:
 		if actor.data != null and not actor.data.alive:
@@ -634,7 +646,9 @@ func _apply_event_resolution(opt: Dictionary) -> void:
 	# Pós-Ciclo 10: chance surpresa de susto repentino da Assombração (estilo Roxy/FNAF!)
 	if GameState.current_cycle >= 10 and GameState.current_cycle < GameState.TOTAL_CYCLES and GameState.maybe_roll_late_haunting():
 		var delay_scare: float = randf_range(0.65, 1.45)
-		await get_tree().create_timer(delay_scare).timeout
+		await get_tree().create_timer(delay_scare, false).timeout
+		if not is_inside_tree():
+			return
 		if not _awaiting_decision and not _scare_active:
 			_trigger_roxy_scare()
 

@@ -68,6 +68,29 @@ var _valve_hold_time: float = 0.0
 var _valve_hold_goal: float = 2.6
 var _valve_canvas: Control
 
+# Mini-game 5: Bio-Scanner de Descontaminação (12 setores corporais + proximidade Geiger!)
+var _decon_hotspots: Array[bool] = []
+var _decon_cleared: Array[bool] = []
+var _decon_scanned: Array[bool] = []
+var _decon_buttons: Array[Button] = []
+var _decon_total_spots: int = 3
+var _decon_found: int = 0
+var _decon_mistakes: int = 0
+var _decon_max_mistakes: int = 3
+var _decon_canvas: Control
+
+# Mini-game 6: Sintonizador de Rádio / Osciloscópio de Onda Dupla (FREQ + AMP!)
+var _sig_target_freq: float = 3.0
+var _sig_target_amp: float = 0.7
+var _sig_cur_freq: float = 1.5
+var _sig_cur_amp: float = 0.35
+var _sig_drift_dir: float = 1.0
+var _sig_tol: float = 0.24
+var _sig_sync_pct: float = 0.0
+var _sig_canvas: Control
+var _sig_lock_btn: Button
+var _sig_info_lbl: Label
+
 
 func _ready() -> void:
 	_rng.randomize()
@@ -174,6 +197,10 @@ func start_minigame(kind: String, has_specialist: bool, specialist_name: String,
 			_setup_reactor_seq()
 		"valves":
 			_setup_valves()
+		"decon_scan":
+			_setup_decon_scan()
+		"signal_tune":
+			_setup_signal_tune()
 		_:
 			_finish(true, "Painel estabilizado.")
 
@@ -209,6 +236,11 @@ func _process(delta: float) -> void:
 				_seq_canvas.queue_redraw()
 		"valves":
 			_update_valves(delta)
+		"decon_scan":
+			if _decon_canvas != null:
+				_decon_canvas.queue_redraw()
+		"signal_tune":
+			_update_signal_tune(delta)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -224,6 +256,7 @@ func _finish(success: bool, summary: String) -> void:
 		return
 	_active = false
 	visible = false
+	AudioManager.vibrate(45 if success else 200)
 	minigame_finished.emit(success, summary)
 
 
@@ -606,20 +639,20 @@ func _play_seq_demonstration() -> void:
 	_status_lbl.text = "OBSERVE A SEQUÊNCIA (%d/%d)..." % [_seq_round_len, _seq_target_len]
 	_status_lbl.add_theme_color_override("font_color", Color(0.98, 0.86, 0.42))
 
-	await get_tree().create_timer(0.45).timeout
+	await get_tree().create_timer(0.45, false).timeout
 	for step in range(_seq_round_len):
-		if not _active or _kind != "reactor_seq":
+		if not is_inside_tree() or not _active or _kind != "reactor_seq":
 			return
 		var idx: int = _seq_pattern[step]
 		_highlight_seq_button(idx, "keycap_lit_cyan.png")
 		AudioManager.play_data_beep(0.75 + float(idx) * 0.08)
-		await get_tree().create_timer(0.52 if _has_specialist else 0.25).timeout
-		if not _active or _kind != "reactor_seq":
+		await get_tree().create_timer(0.52 if _has_specialist else 0.25, false).timeout
+		if not is_inside_tree() or not _active or _kind != "reactor_seq":
 			return
 		_reset_seq_button(idx)
-		await get_tree().create_timer(0.18).timeout
+		await get_tree().create_timer(0.18, false).timeout
 
-	if not _active or _kind != "reactor_seq":
+	if not is_inside_tree() or not _active or _kind != "reactor_seq":
 		return
 	_seq_showing = false
 	_set_seq_buttons_disabled(false)
@@ -819,3 +852,313 @@ func _draw_valves() -> void:
 		var lt: Texture2D = _led_g_on if in_safe else _led_r_on
 		if lt != null:
 			c.draw_texture_rect(lt, Rect2(gx + gw * 0.5 - 17.0, 204.0, 34.0, 34.0), false)
+
+
+# ==============================================================================
+# MINI-GAME 5: BIO-SCANNER DE DESCONTAMINAÇÃO (644x968 — 12 SETORES)
+# ==============================================================================
+func _setup_decon_scan() -> void:
+	_title_lbl.text = "☢ BIO-SCANNER — DESCONTAMINAÇÃO"
+	var scale_t: float = clampf(float(_cycle_num - 1) / 11.0, 0.0, 1.0)
+	_max_time = lerpf(24.0, 17.0, scale_t) if _has_specialist else lerpf(16.0, 12.0, scale_t)
+	_time_left = _max_time
+	_decon_total_spots = 3 if (_has_specialist and _cycle_num < 8) else (4 if _cycle_num < 9 else 5)
+	_decon_max_mistakes = 4 if _has_specialist else 2
+	_decon_found = 0
+	_decon_mistakes = 0
+	_decon_hotspots.clear()
+	_decon_cleared.clear()
+	_decon_scanned.clear()
+	_decon_buttons.clear()
+
+	for i in range(12):
+		_decon_hotspots.append(false)
+		_decon_cleared.append(false)
+		_decon_scanned.append(false)
+
+	var indices: Array[int] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+	for i in range(indices.size() - 1, 0, -1):
+		var j: int = _rng.randi_range(0, i)
+		var tmp: int = indices[i]
+		indices[i] = indices[j]
+		indices[j] = tmp
+	for k in range(_decon_total_spots):
+		_decon_hotspots[indices[k]] = true
+
+	_decon_canvas = Control.new()
+	_decon_canvas.size = _body.size
+	_decon_canvas.draw.connect(_draw_decon_scan)
+	_body.add_child(_decon_canvas)
+
+	var sector_names: Array[String] = [
+		"A1\nCRÂNIO-E", "A2\nROSTO", "A3\nCRÂNIO-D",
+		"B1\nOMBRO-E", "B2\nTÓRAX", "B3\nOMBRO-D",
+		"C1\nBRAÇO-E", "C2\nABDÔMEN", "C3\nBRAÇO-D",
+		"D1\nPERNA-E", "D2\nPELVE", "D3\nPERNA-D"
+	]
+
+	for i in range(12):
+		var col: int = i % 3
+		var row: int = i / 3
+		var bx: float = 34.0 + float(col) * 198.0
+		var by: float = 176.0 + float(row) * 184.0
+		var btn := SkeuoUI.make_button(sector_names[i], Vector2(bx, by), Vector2(180, 164), "steel", Color(0.86, 0.98, 0.90), 17)
+		if _has_specialist and _decon_hotspots[i]:
+			# Com Médico/Biólogo, o scanner pré-destaca o brilho radioativo dos focos!
+			btn.text = sector_names[i] + "\n[☢ PULSO]"
+			SkeuoUI.style_button(btn, "amber", Color(1.0, 0.96, 0.80), 16)
+		var idx := i
+		btn.pressed.connect(func() -> void:
+			_on_decon_sector_pressed(idx)
+		)
+		_decon_buttons.append(btn)
+		_body.add_child(btn)
+
+	_status_lbl.text = "Neutralize os %d focos radioativos! (Erros: 0/%d)" % [_decon_total_spots, _decon_max_mistakes]
+	_status_lbl.add_theme_color_override("font_color", Color(0.58, 0.98, 0.72))
+
+
+func _count_adjacent_hotspots(idx: int) -> int:
+	var col: int = idx % 3
+	var row: int = idx / 3
+	var n: int = 0
+	for dr in [-1, 0, 1]:
+		for dc in [-1, 0, 1]:
+			if dr == 0 and dc == 0:
+				continue
+			var nr: int = row + dr
+			var nc: int = col + dc
+			if nr >= 0 and nr < 4 and nc >= 0 and nc < 3:
+				var ni: int = nr * 3 + nc
+				if _decon_hotspots[ni] and not _decon_cleared[ni]:
+					n += 1
+	return n
+
+
+func _on_decon_sector_pressed(idx: int) -> void:
+	if not _active or _kind != "decon_scan" or _decon_scanned[idx]:
+		return
+	_decon_scanned[idx] = true
+	var btn: Button = _decon_buttons[idx]
+	btn.disabled = true
+
+	if _decon_hotspots[idx]:
+		_decon_cleared[idx] = true
+		_decon_found += 1
+		btn.text = "✔ PURGADO\n0.1 mSv"
+		SkeuoUI.style_button(btn, "green", Color(0.92, 1.0, 0.94), 17)
+		AudioManager.play_stamp_approve()
+		AudioManager.vibrate(25)
+		if _decon_found >= _decon_total_spots:
+			_finish(true, "Todos os %d focos radioativos purgados! Descontaminação 100%% concluída." % _decon_total_spots)
+			return
+		_status_lbl.text = "Foco purgado (%d/%d)! Continue varrendo..." % [_decon_found, _decon_total_spots]
+		_status_lbl.add_theme_color_override("font_color", Color(0.52, 0.98, 0.66))
+	else:
+		var adj: int = _count_adjacent_hotspots(idx)
+		var est_msv: float = 0.2 + float(adj) * 1.1
+		btn.text = "LIMPO\n%.1f mSv (%d adj)" % [est_msv, adj]
+		SkeuoUI.style_button(btn, "red" if adj == 0 else "amber", Color(1.0, 0.94, 0.88), 15)
+		AudioManager.play_geiger(clampf(est_msv / 3.5, 0.15, 0.95))
+		AudioManager.vibrate(55)
+		if not _has_specialist or adj == 0:
+			_decon_mistakes += 1
+		if _decon_mistakes >= _decon_max_mistakes:
+			AudioManager.play_distant_explosion()
+			_finish(false, "SOBRECARGA DO SCANNER! Excesso de disparos em áreas limpas agravou a exposição!")
+			return
+		_status_lbl.text = "Área limpa (%.1f mSv, %d foco(s) ao redor). Erros: %d/%d" % [est_msv, adj, _decon_mistakes, _decon_max_mistakes]
+		_status_lbl.add_theme_color_override("font_color", Color(0.98, 0.78, 0.36))
+
+
+func _draw_decon_scan() -> void:
+	var c: Control = _decon_canvas
+	if _console_tex != null:
+		c.draw_texture_rect_region(_console_tex, Rect2(0, 0, c.size.x, c.size.y), Rect2(0, 0, c.size.x, c.size.y), Color(0.55, 0.62, 0.56))
+	else:
+		c.draw_rect(Rect2(0, 0, c.size.x, c.size.y), Color(0.14, 0.18, 0.15))
+
+	# Cabeçalho de telemetria CRT no topo do Bio-Scanner
+	c.draw_rect(Rect2(24, 16, 596, 138), Color(0.03, 0.08, 0.06))
+	c.draw_rect(Rect2(24, 16, 596, 138), Color(0.28, 0.82, 0.52), false, 2.5)
+	var scan_x: float = 34.0 + (0.5 + 0.5 * sin(_time * 3.4)) * 576.0
+	c.draw_line(Vector2(scan_x, 22), Vector2(scan_x, 148), Color(0.42, 0.98, 0.56, 0.65), 3.0)
+
+	# Silhueta médica central estilizada atrás dos botões
+	var cx: float = 322.0
+	c.draw_circle(Vector2(cx, 256), 44.0, Color(0.20, 0.65, 0.42, 0.24))
+	c.draw_rect(Rect2(cx - 78, 326, 156, 260), Color(0.20, 0.65, 0.42, 0.20))
+	c.draw_rect(Rect2(cx - 64, 606, 52, 240), Color(0.20, 0.65, 0.42, 0.20))
+	c.draw_rect(Rect2(cx + 12, 606, 52, 240), Color(0.20, 0.65, 0.42, 0.20))
+
+	# Progresso em LEDs de focos encontrados
+	for k in range(_decon_total_spots):
+		var lx: float = 220.0 + float(k) * 52.0
+		var lt: Texture2D = _led_g_on if k < _decon_found else _led_r_on
+		if lt != null:
+			c.draw_texture_rect(lt, Rect2(lx, 64, 38, 38), false)
+
+
+# ==============================================================================
+# MINI-GAME 6: SINTONIZADOR DE RÁDIO / OSCILOSCÓPIO DUPLO (644x968)
+# ==============================================================================
+func _setup_signal_tune() -> void:
+	_title_lbl.text = "📡 SINTONIZADOR — DECIFRAR SINAL"
+	var scale_t: float = clampf(float(_cycle_num - 1) / 11.0, 0.0, 1.0)
+	_max_time = lerpf(24.0, 16.5, scale_t) if _has_specialist else lerpf(17.0, 12.5, scale_t)
+	_time_left = _max_time
+	_sig_tol = 0.24 if _has_specialist else 0.14
+	_sig_target_freq = snappedf(_rng.randf_range(1.6, 5.2), 0.2)
+	_sig_target_amp = snappedf(_rng.randf_range(0.35, 0.90), 0.05)
+	_sig_cur_freq = snappedf(_rng.randf_range(1.2, 5.4), 0.2)
+	_sig_cur_amp = snappedf(_rng.randf_range(0.25, 0.95), 0.05)
+	if absf(_sig_cur_freq - _sig_target_freq) < 0.8:
+		_sig_cur_freq = clampf(_sig_target_freq + (1.4 if _sig_target_freq < 3.5 else -1.4), 1.0, 5.6)
+	_sig_drift_dir = 1.0 if _rng.randf() < 0.5 else -1.0
+	_sig_sync_pct = 0.0
+
+	_sig_canvas = Control.new()
+	_sig_canvas.size = _body.size
+	_sig_canvas.draw.connect(_draw_signal_tune)
+	_body.add_child(_sig_canvas)
+
+	_sig_info_lbl = Label.new()
+	_sig_info_lbl.position = Vector2(28, 434)
+	_sig_info_lbl.size = Vector2(588, 36)
+	_sig_info_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_sig_info_lbl.add_theme_font_size_override("font_size", 20)
+	_sig_info_lbl.add_theme_color_override("font_color", Color(0.72, 0.98, 0.80))
+	_body.add_child(_sig_info_lbl)
+
+	# Controles de FREQUÊNCIA
+	var f_lbl := Label.new()
+	f_lbl.position = Vector2(28, 488)
+	f_lbl.size = Vector2(588, 30)
+	f_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	f_lbl.add_theme_font_size_override("font_size", 19)
+	f_lbl.add_theme_color_override("font_color", Color(0.98, 0.82, 0.36))
+	f_lbl.text = "FREQUÊNCIA DA PORTADORA (kHz)"
+	_body.add_child(f_lbl)
+
+	var btn_f_dec := SkeuoUI.make_button("- FREQ", Vector2(36, 524), Vector2(272, 86), "steel", Color(0.92, 0.98, 0.94), 22)
+	btn_f_dec.pressed.connect(func() -> void:
+		_sig_cur_freq = clampf(_sig_cur_freq - 0.25, 0.8, 6.0)
+		AudioManager.play_data_beep(0.82)
+	)
+	_body.add_child(btn_f_dec)
+
+	var btn_f_inc := SkeuoUI.make_button("+ FREQ", Vector2(336, 524), Vector2(272, 86), "steel", Color(0.92, 0.98, 0.94), 22)
+	btn_f_inc.pressed.connect(func() -> void:
+		_sig_cur_freq = clampf(_sig_cur_freq + 0.25, 0.8, 6.0)
+		AudioManager.play_data_beep(1.12)
+	)
+	_body.add_child(btn_f_inc)
+
+	# Controles de AMPLITUDE
+	var a_lbl := Label.new()
+	a_lbl.position = Vector2(28, 632)
+	a_lbl.size = Vector2(588, 30)
+	a_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	a_lbl.add_theme_font_size_override("font_size", 19)
+	a_lbl.add_theme_color_override("font_color", Color(0.98, 0.82, 0.36))
+	a_lbl.text = "AMPLITUDE / GANHO (dB)"
+	_body.add_child(a_lbl)
+
+	var btn_a_dec := SkeuoUI.make_button("- AMP", Vector2(36, 668), Vector2(272, 86), "steel", Color(0.92, 0.98, 0.94), 22)
+	btn_a_dec.pressed.connect(func() -> void:
+		_sig_cur_amp = clampf(_sig_cur_amp - 0.08, 0.15, 1.0)
+		AudioManager.play_data_beep(0.90)
+	)
+	_body.add_child(btn_a_dec)
+
+	var btn_a_inc := SkeuoUI.make_button("+ AMP", Vector2(336, 668), Vector2(272, 86), "steel", Color(0.92, 0.98, 0.94), 22)
+	btn_a_inc.pressed.connect(func() -> void:
+		_sig_cur_amp = clampf(_sig_cur_amp + 0.08, 0.15, 1.0)
+		AudioManager.play_data_beep(1.06)
+	)
+	_body.add_child(btn_a_inc)
+
+	_sig_lock_btn = SkeuoUI.make_button("📡  TRAVAR TRANSMISSÃO", Vector2(36, 796), Vector2(572, 114), "green", Color(0.94, 1.0, 0.96), 24)
+	_sig_lock_btn.pressed.connect(_on_signal_lock_pressed)
+	_body.add_child(_sig_lock_btn)
+
+	_status_lbl.text = "Alinhe a onda VERDE sobre a AMARELA e toque em TRAVAR!"
+	_status_lbl.add_theme_color_override("font_color", Color(0.58, 0.98, 0.70))
+
+
+func _update_signal_tune(delta: float) -> void:
+	# Sem especialista, a interferência faz a frequência oscilar levemente!
+	if not _has_specialist:
+		_sig_cur_freq += _sig_drift_dir * delta * 0.16
+		if _sig_cur_freq >= 5.8 or _sig_cur_freq <= 1.0:
+			_sig_drift_dir = -_sig_drift_dir
+
+	var f_err: float = absf(_sig_cur_freq - _sig_target_freq) / 2.6
+	var a_err: float = absf(_sig_cur_amp - _sig_target_amp) / 0.55
+	_sig_sync_pct = clampf(100.0 * (1.0 - (f_err * 0.60 + a_err * 0.40)), 0.0, 100.0)
+	var ready_thresh: float = 86.0 if _has_specialist else 92.0
+	var is_ready: bool = _sig_sync_pct >= ready_thresh
+
+	if _sig_info_lbl != null:
+		_sig_info_lbl.text = "SINCRONIA: %d%% %s  |  FREQ %.1f  |  AMP %.2f" % [
+			int(_sig_sync_pct), "[TRAVAR!]" if is_ready else "", _sig_cur_freq, _sig_cur_amp
+		]
+		_sig_info_lbl.add_theme_color_override("font_color", Color(0.42, 0.98, 0.58) if is_ready else Color(0.98, 0.80, 0.36))
+	if _sig_canvas != null:
+		_sig_canvas.queue_redraw()
+
+
+func _on_signal_lock_pressed() -> void:
+	if not _active or _kind != "signal_tune":
+		return
+	var ready_thresh: float = 86.0 if _has_specialist else 92.0
+	if _sig_sync_pct >= ready_thresh:
+		AudioManager.play_stamp_approve()
+		_finish(true, "Sinal decifrado com %d%% de precisão! Transmissão recuperada." % int(_sig_sync_pct))
+	else:
+		AudioManager.play_alert()
+		AudioManager.vibrate(70)
+		_time_left = maxf(_time_left - 2.0, 0.1)
+		_status_lbl.text = "SINAL DESALINHADO (%d%% < %d%%)! -2.0s — ajuste FREQ e AMP!" % [int(_sig_sync_pct), int(ready_thresh)]
+		_status_lbl.add_theme_color_override("font_color", Color(1.0, 0.42, 0.28))
+
+
+func _draw_signal_tune() -> void:
+	var c: Control = _sig_canvas
+	if _console_tex != null:
+		c.draw_texture_rect_region(_console_tex, Rect2(0, 0, c.size.x, c.size.y), Rect2(0, 0, c.size.x, c.size.y), Color(0.60, 0.64, 0.58))
+	else:
+		c.draw_rect(Rect2(0, 0, c.size.x, c.size.y), Color(0.18, 0.20, 0.18))
+
+	# Tela CRT do Osciloscópio (x=24..620, y=18..418)
+	var sr := Rect2(24, 18, 596, 396)
+	c.draw_rect(sr, Color(0.02, 0.07, 0.05))
+	c.draw_rect(sr, Color(0.24, 0.72, 0.44), false, 3.0)
+
+	# Grade do osciloscópio
+	for gx in range(1, 10):
+		var lx: float = sr.position.x + sr.size.x * float(gx) / 10.0
+		c.draw_line(Vector2(lx, sr.position.y), Vector2(lx, sr.position.y + sr.size.y), Color(0.14, 0.36, 0.22, 0.45), 1.0)
+	for gy in range(1, 6):
+		var ly: float = sr.position.y + sr.size.y * float(gy) / 6.0
+		c.draw_line(Vector2(sr.position.x, ly), Vector2(sr.position.x + sr.size.x, ly), Color(0.14, 0.36, 0.22, 0.45), 1.0)
+
+	var mid_y: float = sr.position.y + sr.size.y * 0.5
+	var max_a: float = sr.size.y * 0.38
+	var pts_target := PackedVector2Array()
+	var pts_cur := PackedVector2Array()
+	for i in range(96):
+		var t: float = float(i) / 95.0
+		var px: float = sr.position.x + 12.0 + t * (sr.size.x - 24.0)
+		var ty: float = mid_y + sin(t * TAU * _sig_target_freq + _time * 3.0) * max_a * _sig_target_amp
+		var cy: float = mid_y + sin(t * TAU * _sig_cur_freq + _time * 3.0) * max_a * _sig_cur_amp
+		pts_target.append(Vector2(px, ty))
+		pts_cur.append(Vector2(px, cy))
+
+	c.draw_polyline(pts_target, Color(0.98, 0.78, 0.26, 0.85), 4.0)
+	var synced_col: Color = Color(0.32, 1.0, 0.56, 0.96) if _sig_sync_pct >= 86.0 else Color(0.42, 0.94, 0.88, 0.92)
+	c.draw_polyline(pts_cur, synced_col, 3.6)
+
+	var lt: Texture2D = _led_g_on if _sig_sync_pct >= 86.0 else _led_a_on
+	if lt != null:
+		c.draw_texture_rect(lt, Rect2(sr.position.x + sr.size.x - 46.0, sr.position.y + 12.0, 32.0, 32.0), false)

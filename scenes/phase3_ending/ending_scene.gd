@@ -52,6 +52,11 @@ func _ready() -> void:
 
 	_ending = GameState.evaluate_ending()
 	_acts = _ending.get("acts", [])
+	SaveManager.record_ending(
+		String(_ending.get("id", "")),
+		GameState.count_alive(),
+		GameState.has_active_trait("terminal_illness")
+	)
 
 	if ResourceLoader.exists(WORLD_TEX_PATH):
 		_world_tex = load(WORLD_TEX_PATH) as Texture2D
@@ -171,16 +176,17 @@ func _spawn_exiting_survivors() -> void:
 
 func _run_opening_sequence() -> void:
 	_phase = 0
-	_shake = 5.0
+	_shake = 0.0 if SaveManager.reduce_motion else 5.0
 	AudioManager.play_alert()
-	await get_tree().create_timer(1.4).timeout
-	if _phase >= 3:
+	await get_tree().create_timer(1.4, false).timeout
+	if not is_inside_tree() or _phase >= 3:
 		return
 
 	_phase = 1
 	_subtitle_label.text = "ABRINDO RAMPA HIDRÁULICA PARA A SUPERFÍCIE..."
-	_shake = 7.0
+	_shake = 0.0 if SaveManager.reduce_motion else 7.0
 	AudioManager.play_stamp_approve()
+	AudioManager.vibrate(60)
 
 	var tw := create_tween()
 	tw.set_parallel(true)
@@ -189,13 +195,13 @@ func _run_opening_sequence() -> void:
 	tw.tween_property(self, "_ramp_open", 1.0, 2.6)
 	tw.tween_property(self, "_cam_zoom", 1.0, 3.4)
 	tw.tween_property(self, "_steam_alpha", 1.0, 0.7)
-	await get_tree().create_timer(1.3).timeout
-	if _phase >= 3:
+	await get_tree().create_timer(1.3, false).timeout
+	if not is_inside_tree() or _phase >= 3:
 		return
 	var tw_steam := create_tween()
 	tw_steam.tween_property(self, "_steam_alpha", 0.0, 1.6)
-	await get_tree().create_timer(1.4).timeout
-	if _phase >= 3:
+	await get_tree().create_timer(1.4, false).timeout
+	if not is_inside_tree() or _phase >= 3:
 		return
 
 	_phase = 2
@@ -255,8 +261,8 @@ func _run_opening_sequence() -> void:
 				actor.set_cinematic_walk(false, 1.0)
 			)
 
-	await get_tree().create_timer(2.6).timeout
-	if _phase >= 3:
+	await get_tree().create_timer(2.6, false).timeout
+	if not is_inside_tree() or _phase >= 3:
 		return
 	_start_epilogue_acts()
 
@@ -596,8 +602,10 @@ func _build_report_panel() -> void:
 
 	details.text = (
 		"%s\n\n" % String(_ending["summary"]) +
-		"[color=#90e0ef]BALANÇO DOS 12 CICLOS:[/color]\nSobreviventes: %d/%d  |  Óbitos: %d\nEnergia %d | Suprim. %d | Moral %d | Polít. %d | Rad %d%%\n\n" % [
+		"[color=#90e0ef]BALANÇO DOS %d CICLOS (SEED #%06d):[/color]\nSobreviventes: %d/%d  |  Óbitos: %d  |  Finais desbloqueados: %d/%d\nEnergia %d | Suprim. %d | Moral %d | Polít. %d | Rad %d%%\n\n" % [
+			GameState.TOTAL_CYCLES, GameState.run_seed,
 			GameState.count_alive(), GameState.approved_residents.size(), GameState.deaths_count,
+			SaveManager.get_unlocked_endings_count(), Tags.ALL_ENDINGS.size(),
 			GameState.power, GameState.supplies, GameState.morale, GameState.political_stability, GameState.internal_contamination
 		] +
 		"[color=#f4d35e]DESTINO DOS MORADORES DA ARCA #04:[/color]\n%s" % "\n".join(residents_lines)

@@ -365,12 +365,16 @@ func play_board_and_drive_sequence() -> void:
 	tw_board.set_ease(Tween.EASE_IN)
 	tw_board.tween_property(self, "_boarding_offset", 1.0, 0.45)
 	await tw_board.finished
+	if not is_inside_tree():
+		return
 	_char_rig.visible = false
 	_is_boarding = false
 
 	_animate_door(0.0, 0.28)
 	AudioManager.play_door_slam()
-	await get_tree().create_timer(0.28).timeout
+	await get_tree().create_timer(0.28, false).timeout
+	if not is_inside_tree():
+		return
 	await _play_driving_between_stops(0.55)
 
 
@@ -380,12 +384,14 @@ func play_reject_and_drive_sequence(reject_line: String = "", is_child_family: b
 		_walk_tween.kill()
 	_rejected_behind_glass = true
 	_char_rig.mode = GateCharacterRig.RigMode.REJECTED_GLASS
-	_shake_amount = 9.0
+	_shake_amount = 0.0 if SaveManager.reduce_motion else 9.0
 	_animate_door(0.0, 0.18)
 	AudioManager.play_door_slam()
 
 	if reject_line != "":
-		await get_tree().create_timer(0.20).timeout
+		await get_tree().create_timer(0.20, false).timeout
+		if not is_inside_tree():
+			return
 		if is_child_family:
 			AudioManager.play_sad_chime()
 			_reject_quote_bg.color = Color(0.06, 0.03, 0.035, 0.90)
@@ -401,10 +407,14 @@ func play_reject_and_drive_sequence(reject_line: String = "", is_child_family: b
 		_reject_quote_bg.modulate.a = 0.0
 		var tw_p := create_tween()
 		tw_p.tween_property(_reject_quote_bg, "modulate:a", 1.0, 0.25)
-		await get_tree().create_timer(2.85 if is_child_family else 1.45).timeout
+		await get_tree().create_timer(2.85 if is_child_family else 1.45, false).timeout
+		if not is_inside_tree():
+			return
 		_reject_quote_bg.visible = false
 	else:
-		await get_tree().create_timer(0.65).timeout
+		await get_tree().create_timer(0.65, false).timeout
+		if not is_inside_tree():
+			return
 
 	_rejected_behind_glass = false
 	_char_rig.visible = false
@@ -421,12 +431,17 @@ func _play_driving_between_stops(duration: float) -> void:
 	_drive_status_lbl.text = "▶ VAGÃO EM MOVIMENTO — PRÓXIMA ESTAÇÃO..."
 	_drive_status_lbl.visible = true
 	AudioManager.play_rail_move()
-	await get_tree().create_timer(duration).timeout
+	await get_tree().create_timer(duration, false).timeout
+	if not is_inside_tree():
+		return
 	_is_driving = false
 	_drive_status_lbl.visible = false
 
 
 func trigger_blast_flash(intensity: float = 0.8) -> void:
+	if SaveManager.reduce_motion:
+		_blast_flash = clampf(intensity * 0.18, 0.0, 0.20)
+		return
 	_blast_flash = clampf(intensity, 0.3, 1.0)
 	_shake_amount = maxf(_shake_amount, 6.0 + intensity * 10.0)
 
@@ -444,12 +459,15 @@ func update_geiger_animation(progress: float) -> void:
 	var jitter: float = _rng.randf_range(-0.45, 0.55) * (1.0 - _geiger_progress * 0.7)
 	_geiger_needle_msv = maxf(0.0, lerpf(0.1, _geiger_target_msv, _geiger_progress) + jitter)
 	var col: Color = Color(0.52, 0.98, 0.58)
+	var tag: String = "✔"
 	if _geiger_needle_msv >= 2.5:
 		col = Color(0.98, 0.34, 0.26)
+		tag = "☢ ALTO"
 	elif _geiger_needle_msv >= 1.2:
 		col = Color(0.98, 0.80, 0.28)
+		tag = "▲ MÉDIO"
 	_geiger_readout_lbl.add_theme_color_override("font_color", col)
-	_geiger_readout_lbl.text = "GEIGER: %.1f mSv (%d%%)" % [_geiger_needle_msv, int(_geiger_progress * 100.0)]
+	_geiger_readout_lbl.text = "%s GEIGER: %.1f mSv (%d%%)" % [tag, _geiger_needle_msv, int(_geiger_progress * 100.0)]
 
 
 func finish_geiger_animation() -> void:
@@ -551,7 +569,7 @@ func _draw_station_background() -> void:
 	var c: Control = _scene_root
 	var w: float = c.size.x
 	var h: float = c.size.y
-	var total_shake: float = _shake_amount + (2.5 if _is_driving else urgency * 1.8)
+	var total_shake: float = 0.0 if SaveManager.reduce_motion else (_shake_amount + (2.5 if _is_driving else urgency * 1.8))
 	var sh := Vector2(_rng.randf_range(-total_shake, total_shake), _rng.randf_range(-total_shake, total_shake))
 
 	c.draw_rect(Rect2(0, 0, w, h), Color(0.03, 0.035, 0.035))

@@ -1,24 +1,25 @@
 class_name CandidatesFactory
 extends RefCounted
 
-## Gerador híbrido e aleatório para as 30 ESTAÇÕES da linha ferroviária (12 vagas no vagão único).
-## Combina 20 arquétipos escritos à mão + 10+ arquétipos variados com nomes/idades/dilemas
-## aleatórios e ameaças ocultas (espiões, contaminados, falsos positivos) sorteadas a cada partida!
+## Gerador híbrido e reproduzível por seed para as estações da linha ferroviária (GameState.TOTAL_STATIONS / MAX_ARK_SLOTS).
+## Combina arquétipos escritos à mão + civis procedurais com ameaças ocultas (espiões, contaminados,
+## doadores compatíveis e falsos positivos) sorteadas a cada partida!
 
-const RUN_QUEUE_SIZE: int = 36
-
-
-static func create_station_stops() -> Array[Dictionary]:
-	## Gera 36 ESTAÇÕES ao longo dos trilhos (cada estação pode ter 1 ou 2 pessoas
-	## e ocasionalmente um INVASOR ou CACHORRO/RATO RADIOATIVO investindo contra a porta!).
+static func create_station_stops(seed_val: int = 0) -> Array[Dictionary]:
+	## Gera todas as estações (GameState.TOTAL_STATIONS = 36), estritamente 1 passageiro por estação,
+	## garantindo 1 aparição única do Pai & Criança e pelo menos 1 Maníaco, 1 Cachorro e 1 Rato nas 12 primeiras.
 	var rng := RandomNumberGenerator.new()
-	rng.randomize()
+	if seed_val != 0:
+		rng.seed = seed_val
+	else:
+		rng.randomize()
 
-	var all_people: Array[ResidentData] = create_mvp_candidates()
+	var total_stations: int = GameState.TOTAL_STATIONS
+	var all_people: Array[ResidentData] = create_mvp_candidates(rng.randi())
 	var stops: Array[Dictionary] = []
 	var p_idx: int = 0
 
-	# Garante pelo menos 1 Maníaco, 1 Cachorro Radioativo e 1 Rato Radioativo nas primeiras 12 estações!
+	# Garante pelo menos 1 Maníaco, 1 Cachorro Radioativo e 1 Rato Radioativo entre as estações 3 e 12 (nunca na Estação 1!)
 	var early_slots: Array[int] = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
 	for si in range(early_slots.size() - 1, 0, -1):
 		var sj: int = rng.randi_range(0, si)
@@ -29,7 +30,7 @@ static func create_station_stops() -> Array[Dictionary]:
 	var forced_dog_st: int = early_slots[1]
 	var forced_rat_st: int = early_slots[2]
 
-	for st in range(RUN_QUEUE_SIZE):
+	for st in range(total_stations):
 		var stop: Dictionary = {
 			"station_num": st + 1,
 			"people": [],
@@ -67,9 +68,12 @@ static func create_station_stops() -> Array[Dictionary]:
 	return stops
 
 
-static func create_mvp_candidates() -> Array[ResidentData]:
+static func create_mvp_candidates(seed_val: int = 0) -> Array[ResidentData]:
 	var rng := RandomNumberGenerator.new()
-	rng.randomize()
+	if seed_val != 0:
+		rng.seed = seed_val
+	else:
+		rng.randomize()
 
 	var pool: Array[ResidentData] = _build_core_pool(rng)
 	var extras: Array[ResidentData] = _build_extra_station_survivors(rng)
@@ -156,7 +160,7 @@ static func _inject_random_threats(queue: Array[ResidentData], rng: RandomNumber
 
 	_shuffle_array(eligible, rng)
 
-	# Para 30 estações, garante 3–4 espiões e 3–4 contaminados espalhados imprevisivelmente!
+	# Para as 36 estações, garante 3–4 espiões e 3–4 contaminados espalhados imprevisivelmente!
 	var target_spies: int = rng.randi_range(3, 4)
 	while spy_count < target_spies and not eligible.is_empty():
 		var chosen: ResidentData = eligible.pop_back()
