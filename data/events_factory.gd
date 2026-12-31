@@ -268,7 +268,7 @@ static func _event_c4_firewall_and_spy() -> ArkEvent:
 			"delta_power": 0, "delta_supplies": 6, "delta_morale": -14, "delta_politics": 6, "delta_contamination": 0,
 			"auth_delta": 3, "demo_delta": 0, "despot_delta": 2, "exposes_spy": true,
 			"kills_in_room": true,
-			"outcome": "Você impôs o terror para calar a paranóia. Alguém foi sacrificado na escotilha externa."
+			"outcome": "Você impôs o terror para calar a paranoia. Alguém foi sacrificado na escotilha externa."
 		}
 	]
 	return ev
@@ -607,7 +607,7 @@ static func _event_c11_new_world_assembly() -> ArkEvent:
 	var voice_free := _who(["artist", "medic", "biologist"], "Um sobrevivente exausto")
 	var sci := _who(["nuclear_scientist", "computer_scientist", "engineer"], "A bancada técnica")
 	ev.dialogue_lines = [
-		_line(despot, "ASSEMBLEIA FINAL", "#ffb703", "\"Amanhã a rampa desce. Olhem o que nos destruiu lá fora: egoísmo, guerra e liberdade sem freio. Eu proponho a PAX TECNOCRÁTICA: um único comando, zero guerras, ordem total!\""),
+		_line(despot, "ASSEMBLEIA FINAL", "#ffb703", "\"Amanhã a rampa desce. Olhem o que nos destruiu lá fora: egoísmo, guerra e liberdade sem freio. Eu proponho a PAZ TECNOCRÁTICA: um único comando, zero guerras, ordem total!\""),
 		_line(voice_free, "ASSEMBLEIA FINAL", "#72efdd", "\"Um mundo sem guerras mas sem liberdade é só uma Arca maior feita de grades! Se perdermos o direito de escolher, os mísseis venceram!\""),
 		_line(sci, "ASSEMBLEIA FINAL", "#a8e6cf", "\"Mas a paz livre também é frágil... daqui a vinte anos, nossos filhos não vão esquecer o horror e brigar de novo?\""),
 		_line(despot, "ASSEMBLEIA FINAL", "#ffb703", "\"A decisão final é sua, comandante. Você nos tirou dos trilhos — agora assine o destino da humanidade!\"")
@@ -622,11 +622,11 @@ static func _event_c11_new_world_assembly() -> ArkEvent:
 			"outcome": "A Carta da Paz Livre foi assinada! Uma aposta corajosa na esperança — mas até quando ela resistirá?"
 		},
 		{
-			"label": "PROCLAMAR A PAX TECNOCRÁTICA — Comando de ferro: um mundo sem guerras, mas sem liberdade!",
+			"label": "PROCLAMAR A PAZ TECNOCRÁTICA — Comando de ferro: um mundo sem guerras, mas sem liberdade!",
 			"required_professions": [],
 			"delta_power": 10, "delta_supplies": 10, "delta_morale": -8, "delta_politics": 16, "delta_contamination": 0,
 			"auth_delta": 4, "demo_delta": 0, "despot_delta": 5, "sets_technocrat_pact": true,
-			"outcome": "A Pax Tecnocrática foi selada. O líder assumiu o comando absoluto sob silêncio disciplinado."
+			"outcome": "A Paz Tecnocrática foi selada. O líder assumiu o comando absoluto sob silêncio disciplinado."
 		},
 		{
 			"label": "RECUSAR AMBOS — Cada um responde por si quando a comporta abrir (-10 Polít., -8 Moral)",

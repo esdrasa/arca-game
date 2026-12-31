@@ -353,28 +353,24 @@ func _build_manual_modal() -> void:
 		"Ataques nucleares não coordenados destruíram a Arca principal da cidade. Como ex-oficial da Inteligência, você assumiu o último vagão blindado nos trilhos: há [b]%d estações[/b] à frente, apenas [b]%d vagas[/b] e equipamentos danificados antes da onda de choque.\n\n" % [GameState.TOTAL_STATIONS, GameState.MAX_ARK_SLOTS] +
 
 		"[color=#ffd166][b]FERRAMENTAS DE TRIAGEM (FASE 1 — TRILHOS)[/b][/color]\n" +
-		"• [color=#72efdd][b]ZOOM ROSTO (Grátis):[/b][/color] Aproxima a câmera no rosto, olhos, pescoço e gola do candidato para detectar pistas físicas sem gastar bateria:\n" +
-		"   - [color=#ff6b6b]Contaminados:[/color] olhos vermelhos, pele esverdeada, manchas no pescoço, sangue na boca ou tremor.\n" +
-		"   - [color=#ffd166]Espiões:[/color] ponto eletrônico no ouvido, transmissor piscando no peito, olhar esquivo ou suor frio.\n" +
-		"   - [color=#7ae582]Sinais benignos (falsos positivos):[/color] sardas, hematoma leve ou sangramento nasal simples.\n\n" +
+		"• [color=#72efdd][b]ZOOM ROSTO (Grátis):[/b][/color] Aproxima a câmera no rosto, pescoço e gola do candidato sem gastar bateria. Observe com atenção sinais incomuns de doença, nervosismo ou itens ocultos — mas lembre-se de que nem toda marca física indica perigo real.\n\n" +
 
-		"• [color=#55ff7a][b]MONITOR GEIGER (6 cargas de bateria):[/b][/color] Aparelho analógico que mede radiação real em milisieverts ([b]mSv[/b]) para revelar contaminação invisível antes de contaminar a Arca inteira:\n" +
-		"   - [color=#55ff7a][✔ < 1.2 mSv][/color] Seguro   |   [color=#ffd166][▲ 1.2–2.4 mSv][/color] Exposição leve   |   [color=#ff595e][☢ 2.5+ mSv][/color] PERIGO (Contaminado!).\n" +
-		"   [i]A bateria do painel foi danificada no ataque — reserve o Geiger para quem levantar suspeita.[/i]\n\n" +
+		"• [color=#55ff7a][b]MONITOR GEIGER (6 cargas de bateria):[/b][/color] Aparelho analógico que mede a radiação em milisieverts ([b]mSv[/b]) para revelar contaminação que os olhos não veem:\n" +
+		"   - [color=#55ff7a][✔ < 1.2 mSv][/color] Seguro   |   [color=#ffd166][▲ 1.2–2.4 mSv][/color] Alerta   |   [color=#ff595e][☢ 2.5+ mSv][/color] Perigo!\n" +
+		"   [i]A bateria do painel foi avariada no ataque — economize para quem levantar desconfiança.[/i]\n\n" +
 
-		"• [color=#90e0ef][b]DOSSIÊ (7 acessos ao servidor):[/b][/color] Consulta o banco militar avariado para cruzar biometria, antecedentes e passaportes rasurados ou falsificados. Principal forma de confirmar [b]Espiões[/b] infiltrados e validar especialistas essenciais.\n\n" +
+		"• [color=#90e0ef][b]DOSSIÊ (7 acessos ao servidor):[/b][/color] Consulta o banco militar danificado para cruzar biometria, antecedentes e passaportes irregulares. Ajuda a confirmar especialistas valiosos e detectar histórias suspeitas.\n\n" +
 
-		"• [color=#ffd166][b]PERGUNTAR (Grátis — consome tempo):[/b][/color] Faz um interrogatório rápido para checar contradições na história do sobrevivente sem gastar cargas, mas o relógio da onda de choque continua correndo.\n\n" +
+		"• [color=#ffd166][b]PERGUNTAR (Grátis — consome tempo):[/b][/color] Interroga o passageiro para testar sua história sem gastar cargas, enquanto o relógio da onda de choque continua correndo.\n\n" +
 
-		"• [color=#ff595e][b]EMBARCAR / BARRAR & FECHAR PORTA (DEFESA LETAL):[/b][/color] Define quem ocupa as %d vagas. Fique em alerta máximo: se um [b]Cachorro Radioativo[/b], [b]Rato Radioativo[/b] ou [b]Maníaco Armado[/b] investir contra a porta aberta, toque na hora em [b]FECHAR PORTA![/b] — se entrar, é FIM DE JOGO.\n\n" % GameState.MAX_ARK_SLOTS +
+		"• [color=#ff595e][b]EMBARCAR / BARRAR & FECHAR PORTA:[/b][/color] Define quem ocupa as %d vagas. Fique atento aos trilhos: se alguma ameaça hostil investir contra a porta aberta, feche-a imediatamente!\n\n" % GameState.MAX_ARK_SLOTS +
 
-		"[color=#ffd166][b]FASE 2 — O CONFINAMENTO (%d CICLOS, 6 SALAS, 6 MINI-GAMES)[/b][/color]\n" % GameState.TOTAL_CYCLES +
-		"• Quem você embarca define sua sobrevivência: [b]Físico/Engenheiro[/b] sustenta energia, [b]Médico[/b] combate doenças e radiação, [b]Biólogo[/b] mantém comida, [b]Cientista da Computação[/b] protege o sistema e [b]Artista[/b] preserva a moral.\n" +
-		"• Resolva 6 mini-games táteis ([b]Fios, Osciloscópios, Teclado 3×3, Válvulas, Bio-Scanner e Sintonizador de Rádio[/b]). Com o especialista certo vivo, o painel fica mais acessível; perdê-lo eleva o desafio ao extremo!\n" +
-		"• Após o 10º ciclo, cuidado com o que pode surgir de surpresa nas câmeras da Sala de Controle.\n\n" +
+		"[color=#ffd166][b]FASE 2 — O CONFINAMENTO (%d CICLOS & SALAS DA ARCA)[/b][/color]\n" % GameState.TOTAL_CYCLES +
+		"• Quem entra no vagão define como a Arca resistirá: especialistas sustentam energia, saúde, alimentos, sistemas e moral — e facilitam emergências técnicas nos painéis manuais.\n" +
+		"• Toque nas salas para acompanhar os moradores, tome decisões difíceis e mantenha atenção constante aos monitores do abrigo.\n\n" +
 
-		"[color=#ffd166][b]FASE 3 — 6 FINAIS, GALERIA & PAUSA[/b][/color]\n" +
-		"• Suas escolhas desbloqueiam [b]6 finais em 4 Atos[/b] (incluindo o [color=#55ff99]Final Secreto da Cura[/color]) salvos na Galeria. O botão [b]⏸[/b] ou o gesto Voltar pausam a partida com segurança."
+		"[color=#ffd166][b]FASE 3 — A ABERTURA & TROFÉUS[/b][/color]\n" +
+		"• Cada escolha molda o mundo que espera lá fora, com [b]6 finais diferentes[/b] para descobrir na Galeria. O botão [b]⏸[/b] ou o gesto Voltar pausam a partida a qualquer momento."
 	)
 	crt.add_child(body)
 
@@ -429,27 +425,32 @@ func _refresh_gallery_ui() -> void:
 	if _gallery_body == null:
 		return
 	var lines: Array[String] = []
-	lines.append("[color=#ffd166][b]FINAIS DESBLOQUEADOS (%d / %d)[/b][/color]\n" % [
+	lines.append("[color=#ffd166][b]TROFÉUS DE FINAIS (%d / %d)[/b][/color]\n" % [
 		SaveManager.get_unlocked_endings_count(), Tags.ALL_ENDINGS.size()
 	])
 	for item: Dictionary in Tags.ALL_ENDINGS:
 		var eid: String = String(item["id"])
 		var unlocked: bool = SaveManager.is_ending_unlocked(eid)
+		var is_secret: bool = bool(item.get("secret", false))
 		if unlocked:
 			var col: Color = item["color"]
-			lines.append("[color=#%s]✔ [b]%s[/b][/color]\n   [color=#b8d8c2]Desbloqueado! %s[/color]\n" % [
-				col.to_html(false), String(item["title"]), String(item["hint"])
+			lines.append("[color=#%s]🏆 [b]%s[/b][/color]\n   [color=#c4e4ce]%s[/color]\n" % [
+				col.to_html(false), String(item["title"]), String(item["unlocked_desc"])
 			])
 		else:
-			lines.append("[color=#889690]🔒 [b]??? — FINAL BLOQUEADO[/b][/color]\n   [color=#6e7c76]Pista: %s[/color]\n" % String(item["hint"]))
+			var lock_lbl: String = "TROFÉU SECRETO — BLOQUEADO" if is_secret else "TROFÉU BLOQUEADO"
+			lines.append("[color=#889690]🔒 [b]%s[/b][/color]\n   [color=#6e7c76][i]\"%s\"[/i][/color]\n" % [
+				lock_lbl, String(item["locked_hint"])
+			])
 
 	lines.append("\n[color=#ffd166][b]REGISTRO DE CARREIRA DO OPERADOR[/b][/color]")
 	lines.append("• Expedições iniciadas: [b]%d[/b]" % SaveManager.runs_played)
 	lines.append("• Aberturas concluídas (vitórias): [b]%d[/b]  |  Derrotas: [b]%d[/b]" % [SaveManager.victories, SaveManager.defeats])
 	lines.append("• Recorde de sobreviventes vivos: [b]%d / %d[/b]" % [SaveManager.best_survivors, GameState.MAX_ARK_SLOTS])
 	lines.append("• Ameaças barradas na porta: [b]%d[/b]" % SaveManager.threats_blocked)
-	lines.append("• Espiões recusados nos trilhos: [b]%d[/b]" % SaveManager.spies_rejected)
-	lines.append("• Vezes que a família com a criança sobreviveu: [b]%d[/b]" % SaveManager.family_saved_count)
+	lines.append("• Infiltrados barrados nos trilhos: [b]%d[/b]" % SaveManager.spies_rejected)
+	if SaveManager.family_saved_count > 0:
+		lines.append("• Família resgatada até a abertura: [b]%d[/b] vez(es)" % SaveManager.family_saved_count)
 	_gallery_body.text = "\n".join(lines)
 
 

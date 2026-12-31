@@ -350,7 +350,7 @@ func evaluate_defeat() -> Dictionary:
 			"title": "MOTIM E DESTRUIÇÃO",
 			"subtitle": "COMANDO DERRUBADO ANTES DO FIM DO CONFINAMENTO",
 			"color": Color(0.95, 0.50, 0.22),
-			"summary": "Traições, privilégios e paranóia dividiram os sobreviventes. No confronto pela Sala de Controle, os sistemas vitais foram destruídos."
+			"summary": "Traições, privilégios e paranoia dividiram os sobreviventes. No confronto pela Sala de Controle, os sistemas vitais foram destruídos."
 		}
 	return {
 		"kind": "collapse",
@@ -485,7 +485,7 @@ func evaluate_ending() -> Dictionary:
 		return {
 			"id": "technocratic_despot",
 			"cinematic_mode": "destroyed",
-			"title": "A PAX TECNOCRÁTICA",
+			"title": "A PAZ TECNOCRÁTICA",
 			"subtitle": "Um mundo sem guerras, ordenado com mão de ferro — e sem liberdade.",
 			"color": Color(0.98, 0.68, 0.22),
 			"sky_tint": Color(0.72, 0.48, 0.28),
@@ -510,7 +510,7 @@ func evaluate_ending() -> Dictionary:
 					"text": "Livros críticos foram selados nos arquivos. Quem questionava o racionamento ou o culto ao líder desaparecia em 'reeducação técnica'. A paz era real — mas respirava atrás de cercas."
 				},
 				{
-					"tag": "ATO IV — PAX TECNOCRÁTICA",
+					"tag": "ATO IV — PAZ TECNOCRÁTICA",
 					"title": "UM MUNDO SEM GUERRAS, SEM LIBERDADE",
 					"art": "despot_throne",
 					"text": "Olhando da torre central sobre a metrópole silenciosa, você sabe que salvou a espécie humana da extinção. Só não tem mais certeza se salvou o que fazia valer a pena estar vivo."
@@ -579,7 +579,7 @@ func evaluate_ending() -> Dictionary:
 				"text": "Sem recursos sobrando e com facções desconfiadas, cada dia fora da Arca exige negociação dura. Não há heróis perfeitos aqui — apenas gente teimando em não desaparecer."
 			},
 			{
-				"tag": "ATO III — NOVAS GERACÕES",
+				"tag": "ATO III — NOVAS GERAÇÕES",
 				"title": "ENTRE A ESPERANÇA E O MEDO",
 				"art": "horizon_gold",
 				"text": "Pequenas hortas brotam entre vigas retorcidas enquanto sentinelas vigiam a estrada. O mundo novo nasce dividido entre quem sonha em cooperar e quem só confia em muros altos."

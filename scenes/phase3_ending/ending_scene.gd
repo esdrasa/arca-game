@@ -504,7 +504,7 @@ func _draw_epilogue_act_artwork(w: float, h: float, art_key: String) -> void:
 			draw_rect(Rect2(64, 240, 120, 636), Color(0.08, 0.08, 0.09, 0.94))
 			draw_rect(Rect2(536, 240, 120, 636), Color(0.08, 0.08, 0.09, 0.94))
 			draw_rect(Rect2(246, 170, 228, 706), Color(0.11, 0.10, 0.10, 0.96))
-			# Olho/Símbolo da Pax Tecnocrática pulsante no centro!
+			# Olho/Símbolo da Paz Tecnocrática pulsante no centro!
 			var pulse: float = 0.7 + 0.3 * sin(_time * 4.0)
 			draw_circle(Vector2(360, 390), 92.0, Color(0.98, 0.68, 0.18, 0.22 * pulse))
 			draw_arc(Vector2(360, 390), 74.0, 0.0, TAU, 48, Color(0.98, 0.70, 0.20, 0.92), 4.0)
@@ -580,7 +580,7 @@ func _build_report_panel() -> void:
 			note = " [color=#ff595e](FALECIDO NOS 12 CICLOS)[/color]"
 		elif r.has_trait("future_despot"):
 			if GameState.technocrat_pact or GameState.despot_influence >= 5:
-				note = " [color=#ffb703](Comandante Supremo da Pax Tecnocrática)[/color]"
+				note = " [color=#ffb703](Comandante Supremo da Paz Tecnocrática)[/color]"
 			else:
 				note = " [color=#90e0ef](Ambição messiânica contida)[/color]"
 		elif r.has_trait("terminal_illness"):

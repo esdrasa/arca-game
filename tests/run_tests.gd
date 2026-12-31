@@ -111,7 +111,7 @@ func _test_all_six_endings() -> void:
 	_seed_alive_crew(3)
 	_assert(String(GameState.evaluate_ending()["id"]) == Tags.ENDING_SOLITARY, "Deve retornar final solitary_chaos com <= 3 vivos")
 
-	# 4) Pax Tecnocrática
+	# 4) Paz Tecnocrática
 	_seed_alive_crew(6)
 	GameState.technocrat_pact = true
 	_assert(String(GameState.evaluate_ending()["id"]) == Tags.ENDING_TECHNOCRAT, "Deve retornar final technocratic_despot")
