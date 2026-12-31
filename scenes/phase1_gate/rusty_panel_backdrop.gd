@@ -53,8 +53,8 @@ func _draw() -> void:
 	else:
 		draw_rect(Rect2(0, 0, w, h), Color(0.11, 0.11, 0.10))
 
-	# 2) Sub-placa militar de alumínio escovado na faixa dos botões de ferramentas (estilo Conar/Sennheiser!)
-	var mid_rect := Rect2(10, 178, w - 20, 82)
+	# 2) Sub-placa militar de alumínio escovado na faixa dos botões de ferramentas (layout vertical!)
+	var mid_rect := Rect2(10, 218, w - 20, 74)
 	if _console_tex != null:
 		draw_texture_rect_region(_console_tex, mid_rect, Rect2(0, 0, mid_rect.size.x, mid_rect.size.y), Color(0.56, 0.58, 0.52, 0.92))
 	else:
@@ -64,7 +64,7 @@ func _draw() -> void:
 
 	# Faixa fina de alerta industrial acima dos botões pesados de embarque/porta!
 	if _hazard_tex != null:
-		draw_texture_rect_region(_hazard_tex, Rect2(12, 415, w - 24, 8), Rect2(0, 0, w - 24, 24), Color(0.85, 0.82, 0.76, 0.85))
+		draw_texture_rect_region(_hazard_tex, Rect2(12, 444, w - 24, 9), Rect2(0, 0, w - 24, 24), Color(0.85, 0.82, 0.76, 0.85))
 
 	# 3) Fileira superior de LEDs físicos tipo joia (verde, âmbar, vermelho de alerta)
 	for i in range(8):

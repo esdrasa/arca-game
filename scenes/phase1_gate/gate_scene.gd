@@ -209,147 +209,147 @@ func _build_ui() -> void:
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 
-	# Barra superior metálica enferrujada aparafusada + faixa de alerta + display CRT fósforo verde
-	var top_bar := SkeuoUI.make_panel(Vector2(0, 0), Vector2(1280, 54), "riveted", Color(0.92, 0.90, 0.88))
+	# Barra superior metálica vertical (720x80): Estação + Status + Onda de Choque
+	var top_bar := SkeuoUI.make_panel(Vector2(0, 0), Vector2(720, 80), "riveted", Color(0.92, 0.90, 0.88))
 	add_child(top_bar)
-	add_child(SkeuoUI.make_hazard_strip(Vector2(0, 50), Vector2(1280, 5), 0.78))
+	add_child(SkeuoUI.make_hazard_strip(Vector2(0, 76), Vector2(720, 5), 0.78))
 
-	var led_panel := SkeuoUI.make_panel(Vector2(18, 6), Vector2(174, 41), "crt_green")
+	var led_panel := SkeuoUI.make_panel(Vector2(14, 7), Vector2(148, 36), "crt_green")
 	add_child(led_panel)
 
-	_led_header = _make_label(Vector2(24, 13), Vector2(162, 28), 18, Color(0.36, 0.98, 0.50))
+	_led_header = _make_label(Vector2(18, 12), Vector2(140, 26), 17, Color(0.36, 0.98, 0.50))
 	_led_header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_led_header)
 
-	_top_stats = _make_label(Vector2(204, 7), Vector2(680, 24), 16, Color(0.48, 0.98, 0.58))
+	_top_stats = _make_label(Vector2(170, 12), Vector2(536, 26), 15, Color(0.48, 0.98, 0.58))
 	add_child(_top_stats)
 
-	_shockwave_lbl = _make_label(Vector2(204, 30), Vector2(680, 20), 13, Color(0.98, 0.50, 0.26))
+	_shockwave_lbl = _make_label(Vector2(16, 48), Vector2(280, 22), 13, Color(0.98, 0.50, 0.26))
 	add_child(_shockwave_lbl)
 
 	_shockwave_bar = ProgressBar.new()
-	_shockwave_bar.position = Vector2(900, 12)
-	_shockwave_bar.size = Vector2(362, 28)
+	_shockwave_bar.position = Vector2(302, 48)
+	_shockwave_bar.size = Vector2(404, 22)
 	_shockwave_bar.min_value = 0.0
 	_shockwave_bar.max_value = 100.0
 	_shockwave_bar.show_percentage = false
 	SkeuoUI.style_progress_bar(_shockwave_bar, Color(0.90, 0.28, 0.16), Color(0.08, 0.05, 0.04))
 	add_child(_shockwave_bar)
 
-	# ESQUERDA SUPERIOR: Visão do Vagão com French Doors texturizadas e Personagens PS2
+	# TOPO CENTRAL: Janela ALTA do Vagão com French Doors e Personagens PS2 de corpo inteiro!
 	_portrait = WagonDoorView.new()
-	_portrait.position = Vector2(18, 62)
-	_portrait.size = Vector2(676, 390)
+	_portrait.position = Vector2(14, 86)
+	_portrait.size = Vector2(692, 456)
 	add_child(_portrait)
 
-	# ESQUERDA MEIO: Display CRT Aparafusado Fósforo Verde da voz do candidato
-	var quote_bg := SkeuoUI.make_panel(Vector2(18, 458), Vector2(676, 132), "crt_green")
-	add_child(quote_bg)
-
-	_quote_label = RichTextLabel.new()
-	_quote_label.position = Vector2(36, 470)
-	_quote_label.size = Vector2(640, 108)
-	_quote_label.bbcode_enabled = true
-	_quote_label.add_theme_font_size_override("normal_font_size", 15)
-	_quote_label.add_theme_color_override("default_color", Color(0.70, 0.98, 0.74))
-	add_child(_quote_label)
-
-	# DIREITA: Painel Skeuomórfico de Metal Enferrujado + Osciloscópio + Knobs + LEDs!
+	# MEIO/INFERIOR: Console Skeuomórfico Vertical (692x598)
 	_rusty_panel = RustyPanelBackdrop.new()
-	_rusty_panel.position = Vector2(708, 62)
-	_rusty_panel.size = Vector2(554, 528)
+	_rusty_panel.position = Vector2(14, 548)
+	_rusty_panel.size = Vector2(692, 600)
 	add_child(_rusty_panel)
 
-	# Display CRT Fósforo Verde Aparafusado do Passaporte/Estação
-	var doc_bg := SkeuoUI.make_panel(Vector2(726, 85), Vector2(518, 152), "crt_green")
+	# Display CRT 1: Passaporte + Fala do Sobrevivente (empilhados limpos!)
+	var doc_bg := SkeuoUI.make_panel(Vector2(28, 570), Vector2(664, 96), "crt_green")
 	add_child(doc_bg)
 
 	_doc_label = RichTextLabel.new()
-	_doc_label.position = Vector2(744, 97)
-	_doc_label.size = Vector2(482, 128)
+	_doc_label.position = Vector2(44, 580)
+	_doc_label.size = Vector2(632, 78)
 	_doc_label.bbcode_enabled = true
-	_doc_label.add_theme_font_size_override("normal_font_size", 15)
-	_doc_label.add_theme_color_override("default_color", Color(0.48, 0.98, 0.60))
+	_doc_label.add_theme_font_size_override("normal_font_size", 14)
+	_doc_label.add_theme_color_override("default_color", Color(0.52, 0.98, 0.62))
 	add_child(_doc_label)
 
-	_battery_label = _make_label(Vector2(728, 245), Vector2(514, 22), 14, Color(0.48, 0.98, 0.56))
+	var quote_bg := SkeuoUI.make_panel(Vector2(28, 670), Vector2(664, 94), "crt_green")
+	add_child(quote_bg)
+
+	_quote_label = RichTextLabel.new()
+	_quote_label.position = Vector2(44, 680)
+	_quote_label.size = Vector2(632, 76)
+	_quote_label.bbcode_enabled = true
+	_quote_label.add_theme_font_size_override("normal_font_size", 14)
+	_quote_label.add_theme_color_override("default_color", Color(0.76, 0.98, 0.80))
+	add_child(_quote_label)
+
+	_battery_label = _make_label(Vector2(28, 769), Vector2(664, 20), 13, Color(0.48, 0.98, 0.56))
+	_battery_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_battery_label)
 
-	# Botões industriais chanfrados de alto contraste (Inspecionar, Geiger, Dossiê, Perguntar)
-	_btn_inspect = SkeuoUI.make_button("ROSTO", Vector2(726, 271), Vector2(124, 44), "steel", Color(0.84, 1.0, 0.96), 14)
+	# 4 Botões de ferramentas grandes para polegar (ZOOM ROSTO, GEIGER, DOSSIÊ, PERGUNTAR)
+	_btn_inspect = SkeuoUI.make_button("ZOOM ROSTO", Vector2(28, 792), Vector2(160, 48), "steel", Color(0.84, 1.0, 0.96), 14)
 	_btn_inspect.pressed.connect(_on_inspect_pressed)
 	add_child(_btn_inspect)
 
-	_btn_geiger = SkeuoUI.make_button("GEIGER (6)", Vector2(856, 271), Vector2(126, 44), "green", Color(0.88, 1.0, 0.90), 14)
+	_btn_geiger = SkeuoUI.make_button("GEIGER (6)", Vector2(196, 792), Vector2(160, 48), "green", Color(0.88, 1.0, 0.90), 14)
 	_btn_geiger.pressed.connect(_on_geiger_pressed)
 	add_child(_btn_geiger)
 
-	_btn_dossier = SkeuoUI.make_button("DOSSIÊ (7)", Vector2(988, 271), Vector2(126, 44), "steel", Color(0.88, 0.96, 1.0), 14)
+	_btn_dossier = SkeuoUI.make_button("DOSSIÊ (7)", Vector2(364, 792), Vector2(160, 48), "steel", Color(0.88, 0.96, 1.0), 14)
 	_btn_dossier.pressed.connect(_on_dossier_pressed)
 	add_child(_btn_dossier)
 
-	_btn_interrogate = SkeuoUI.make_button("PERGUNTAR", Vector2(1120, 271), Vector2(124, 44), "amber", Color(1.0, 0.96, 0.84), 14)
+	_btn_interrogate = SkeuoUI.make_button("PERGUNTAR", Vector2(532, 792), Vector2(160, 48), "amber", Color(1.0, 0.96, 0.84), 14)
 	_btn_interrogate.pressed.connect(_on_interrogate_pressed)
 	add_child(_btn_interrogate)
 
-	# Display CRT Fósforo Verde Aparafusado do Terminal de Inteligência
-	var term_bg := SkeuoUI.make_panel(Vector2(726, 322), Vector2(518, 152), "crt_green")
+	# Display CRT 2: Terminal de Inteligência / Geiger / Alertas
+	var term_bg := SkeuoUI.make_panel(Vector2(28, 846), Vector2(664, 142), "crt_green")
 	add_child(term_bg)
 
 	_terminal_label = RichTextLabel.new()
-	_terminal_label.position = Vector2(744, 334)
-	_terminal_label.size = Vector2(482, 108)
+	_terminal_label.position = Vector2(44, 856)
+	_terminal_label.size = Vector2(632, 102)
 	_terminal_label.bbcode_enabled = true
 	_terminal_label.add_theme_font_size_override("normal_font_size", 14)
-	_terminal_label.add_theme_color_override("default_color", Color(0.46, 0.96, 0.56))
+	_terminal_label.add_theme_color_override("default_color", Color(0.48, 0.98, 0.58))
 	add_child(_terminal_label)
 
 	_progress_bar = ProgressBar.new()
-	_progress_bar.position = Vector2(744, 445)
-	_progress_bar.size = Vector2(482, 14)
+	_progress_bar.position = Vector2(44, 962)
+	_progress_bar.size = Vector2(632, 14)
 	_progress_bar.min_value = 0.0
 	_progress_bar.max_value = 100.0
 	_progress_bar.visible = false
 	SkeuoUI.style_progress_bar(_progress_bar, Color(0.32, 0.96, 0.48), Color(0.03, 0.08, 0.05))
 	add_child(_progress_bar)
 
-	# Botões de ação pesada do painel nuclear (Embarcar / Barrar ou Bloquear Invasor / Partir Estação)
-	_btn_approve = SkeuoUI.make_button("EMBARCAR\nNO VAGÃO", Vector2(726, 488), Vector2(204, 86), "green", Color(0.92, 1.0, 0.94), 16)
+	# 3 Botões GIGANTES na zona do polegar (Embarcar / Barrar ou Fechar Porta / Partir Estação)
+	_btn_approve = SkeuoUI.make_button("EMBARCAR\nNO VAGÃO", Vector2(28, 1008), Vector2(240, 126), "green", Color(0.92, 1.0, 0.94), 18)
 	_btn_approve.pressed.connect(_on_approve_pressed)
 	add_child(_btn_approve)
 
-	_btn_reject = SkeuoUI.make_button("BARRAR /\nFECHAR PORTA", Vector2(938, 488), Vector2(182, 86), "red", Color(1.0, 0.94, 0.92), 15)
+	_btn_reject = SkeuoUI.make_button("BARRAR /\nFECHAR PORTA", Vector2(278, 1008), Vector2(244, 126), "red", Color(1.0, 0.94, 0.92), 18)
 	_btn_reject.pressed.connect(_on_reject_pressed)
 	add_child(_btn_reject)
 
-	_btn_depart = SkeuoUI.make_button("PARTIR\nESTAÇÃO >>", Vector2(1128, 488), Vector2(116, 86), "amber", Color(1.0, 0.96, 0.86), 14)
+	_btn_depart = SkeuoUI.make_button("PARTIR\nESTAÇÃO >>", Vector2(532, 1008), Vector2(160, 126), "amber", Color(1.0, 0.96, 0.86), 15)
 	_btn_depart.pressed.connect(_on_depart_station_pressed)
 	add_child(_btn_depart)
 
 	# RODAPÉ: Túnel Ferroviário Grunge Deslizante (36 Estações)
 	_rail_view = RailCartView.new()
-	_rail_view.position = Vector2(18, 598)
-	_rail_view.size = Vector2(1244, 112)
+	_rail_view.position = Vector2(14, 1154)
+	_rail_view.size = Vector2(692, 114)
 	add_child(_rail_view)
 
-	# Overlay final com painel metálico rebitado + tela CRT
+	# Overlay final vertical em aço rebitado + tela CRT
 	_end_overlay = ColorRect.new()
 	_end_overlay.color = Color(0.02, 0.025, 0.025, 0.92)
 	_end_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_end_overlay.visible = false
 	add_child(_end_overlay)
 
-	var end_frame := SkeuoUI.make_panel(Vector2(140, 56), Vector2(1000, 600), "riveted")
+	var end_frame := SkeuoUI.make_panel(Vector2(24, 110), Vector2(672, 1040), "riveted")
 	_end_overlay.add_child(end_frame)
-	var end_crt := SkeuoUI.make_panel(Vector2(36, 36), Vector2(928, 424), "crt_green")
+	var end_crt := SkeuoUI.make_panel(Vector2(24, 28), Vector2(624, 864), "crt_green")
 	end_frame.add_child(end_crt)
 
-	_end_summary = _make_label(Vector2(28, 24), Vector2(872, 376), 17, Color(0.58, 0.98, 0.66))
+	_end_summary = _make_label(Vector2(22, 24), Vector2(580, 816), 18, Color(0.60, 0.98, 0.68))
 	_end_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_end_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	end_crt.add_child(_end_summary)
 
-	_btn_end_continue = SkeuoUI.make_button("SELAR ESCOTILHA -> ENTRAR NA ARCA #04 (FASE 2)", Vector2(170, 488), Vector2(660, 74), "green", Color(0.76, 1.0, 0.80), 18)
+	_btn_end_continue = SkeuoUI.make_button("SELAR ESCOTILHA -> ENTRAR NA ARCA #04", Vector2(24, 916), Vector2(624, 92), "green", Color(0.92, 1.0, 0.94), 19)
 	_btn_end_continue.pressed.connect(_on_enter_ark_pressed)
 	end_frame.add_child(_btn_end_continue)
 
@@ -523,7 +523,7 @@ func _update_top_bar(urgency: float) -> void:
 	var mins: int = int(_time_left) / 60
 	var secs: int = int(_time_left) % 60
 	_led_header.text = "EST. %02d/%02d" % [mini(_stop_idx + 1, _stops.size()), _stops.size()]
-	_top_stats.text = "VAGAS: %d/%d   |   SUPRIM.: %d   |   RAD: %d%%   |   IMPACTO: %02d:%02d" % [
+	_top_stats.text = "VAGAS: %d/%d  |  SUP: %d  |  RAD: %d%%  |  %02d:%02d" % [
 		GameState.approved_residents.size(),
 		GameState.MAX_ARK_SLOTS,
 		GameState.supplies,
@@ -539,7 +539,7 @@ func _update_top_bar(urgency: float) -> void:
 		_top_stats.add_theme_color_override("font_color", Color(0.45, 0.96, 0.56))
 
 	var dist_km: float = maxf(0.1, lerpf(28.0, 0.2, urgency))
-	_shockwave_lbl.text = "⚠ ONDA DE CHOQUE NUCLEAR NO TÚNEL: %.1f km" % dist_km
+	_shockwave_lbl.text = "⚠ ONDA DE CHOQUE: %.1f km" % dist_km
 	_shockwave_bar.value = urgency * 100.0
 
 

@@ -1,6 +1,7 @@
 extends Node2D
 
-## Fase 2 — O Confinamento: Corte lateral vivo da Arca, câmera com zoom,
+## Fase 2 — O Confinamento (Layout Vertical Mobile 720x1280):
+## Corte lateral vivo da Arca (torre de 3 andares), câmera com zoom,
 ## dilemas políticos/morais e MINI-GAMES interativos estilo Among Us / KTANE.
 
 var _cross_section: ArkCrossSection
@@ -107,35 +108,53 @@ func _build_hud() -> void:
 	_hud_layer = CanvasLayer.new()
 	add_child(_hud_layer)
 
-	var top_bar := SkeuoUI.make_panel(Vector2(0, 0), Vector2(1280, 52), "riveted", Color(0.92, 0.90, 0.88))
+	# === BARRA SUPERIOR (720x84) ===
+	var top_bar := SkeuoUI.make_panel(Vector2(0, 0), Vector2(720, 84), "riveted", Color(0.92, 0.90, 0.88))
 	_hud_layer.add_child(top_bar)
-	_hud_layer.add_child(SkeuoUI.make_hazard_strip(Vector2(0, 49), Vector2(1280, 4), 0.75))
+	_hud_layer.add_child(SkeuoUI.make_hazard_strip(Vector2(0, 81), Vector2(720, 4), 0.75))
 
-	var top_crt := SkeuoUI.make_panel(Vector2(12, 6), Vector2(1256, 38), "crt_green")
+	var top_crt := SkeuoUI.make_panel(Vector2(12, 8), Vector2(696, 68), "crt_green")
 	_hud_layer.add_child(top_crt)
 
 	_top_stats = Label.new()
-	_top_stats.position = Vector2(16, 7)
-	_top_stats.size = Vector2(1224, 24)
-	_top_stats.add_theme_font_size_override("font_size", 16)
+	_top_stats.position = Vector2(14, 8)
+	_top_stats.size = Vector2(668, 52)
+	_top_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_top_stats.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_top_stats.add_theme_font_size_override("font_size", 15)
 	_top_stats.add_theme_color_override("font_color", Color(0.56, 0.98, 0.64))
 	top_crt.add_child(_top_stats)
 
-	var bot_bar := SkeuoUI.make_panel(Vector2(0, 648), Vector2(1280, 72), "riveted", Color(0.92, 0.90, 0.88))
+	# === BARRA INFERIOR MOBILE (720x196) ===
+	var bot_bar := SkeuoUI.make_panel(Vector2(0, 1084), Vector2(720, 196), "riveted", Color(0.92, 0.90, 0.88))
 	_hud_layer.add_child(bot_bar)
-	_hud_layer.add_child(SkeuoUI.make_hazard_strip(Vector2(0, 648), Vector2(1280, 4), 0.72))
+	_hud_layer.add_child(SkeuoUI.make_hazard_strip(Vector2(0, 1084), Vector2(720, 4), 0.72))
+
+	var banner_crt := SkeuoUI.make_panel(Vector2(14, 1094), Vector2(692, 36), "crt_amber")
+	_hud_layer.add_child(banner_crt)
+
+	_status_banner = Label.new()
+	_status_banner.position = Vector2(12, 6)
+	_status_banner.size = Vector2(668, 24)
+	_status_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_status_banner.add_theme_font_size_override("font_size", 14)
+	_status_banner.add_theme_color_override("font_color", Color(0.98, 0.86, 0.44))
+	_status_banner.text = "Toque em uma sala para dar zoom e inspecionar"
+	banner_crt.add_child(_status_banner)
 
 	var room_btns: Array = [
-		["0:GERAL", "", 14, 78],
-		["1:LAB", "lab", 96, 66],
-		["2:ENF", "medbay", 166, 66],
-		["3:CMD", "command", 236, 70],
-		["4:REAT", "reactor", 310, 74],
-		["5:REF", "cafeteria", 388, 68],
-		["6:EST", "hydroponics", 460, 68]
+		["GERAL", ""],
+		["LAB", "lab"],
+		["ENF", "medbay"],
+		["CMD", "command"],
+		["REAT", "reactor"],
+		["REF", "cafeteria"],
+		["EST", "hydroponics"]
 	]
-	for item in room_btns:
-		var btn := SkeuoUI.make_button(String(item[0]), Vector2(float(item[2]), 662), Vector2(float(item[3]), 44), "steel", Color(0.88, 0.94, 0.86), 12)
+	for idx in range(room_btns.size()):
+		var item: Array = room_btns[idx]
+		var bx: float = 16.0 + float(idx) * 99.0
+		var btn := SkeuoUI.make_button(String(item[0]), Vector2(bx, 1138), Vector2(94, 50), "steel", Color(0.90, 0.96, 0.88), 14)
 		var target_room: String = String(item[1])
 		btn.pressed.connect(func() -> void:
 			if _awaiting_decision:
@@ -147,53 +166,42 @@ func _build_hud() -> void:
 		)
 		_hud_layer.add_child(btn)
 
-	var banner_crt := SkeuoUI.make_panel(Vector2(536, 662), Vector2(490, 44), "crt_amber")
-	_hud_layer.add_child(banner_crt)
-
-	_status_banner = Label.new()
-	_status_banner.position = Vector2(12, 10)
-	_status_banner.size = Vector2(466, 24)
-	_status_banner.add_theme_font_size_override("font_size", 14)
-	_status_banner.add_theme_color_override("font_color", Color(0.98, 0.86, 0.44))
-	_status_banner.text = "Clique em uma sala para dar zoom"
-	banner_crt.add_child(_status_banner)
-
-	_btn_next_cycle = SkeuoUI.make_button("PRÓXIMO CICLO ->", Vector2(1036, 660), Vector2(226, 48), "green", Color(0.78, 1.0, 0.82), 15)
+	_btn_next_cycle = SkeuoUI.make_button("PRÓXIMO CICLO ->", Vector2(14, 1198), Vector2(692, 68), "green", Color(0.84, 1.0, 0.88), 19)
 	_btn_next_cycle.pressed.connect(_on_next_cycle_pressed)
 	_btn_next_cycle.disabled = true
 	_hud_layer.add_child(_btn_next_cycle)
 
-	# Painel de evento / briefing com chassi rebitado + tela CRT aparafusada!
-	_event_panel = SkeuoUI.make_panel(Vector2(666, 66), Vector2(588, 566), "riveted")
+	# === PAINEL DE EVENTO / CRISE (Vertical inferior 680x642) ===
+	_event_panel = SkeuoUI.make_panel(Vector2(20, 430), Vector2(680, 642), "riveted")
 	_event_panel.visible = false
 	_hud_layer.add_child(_event_panel)
-	_event_panel.add_child(SkeuoUI.make_hazard_strip(Vector2(14, 6), Vector2(560, 6), 0.80))
+	_event_panel.add_child(SkeuoUI.make_hazard_strip(Vector2(14, 6), Vector2(652, 6), 0.80))
 
-	var ev_crt := SkeuoUI.make_panel(Vector2(20, 18), Vector2(548, 204), "crt_amber")
+	var ev_crt := SkeuoUI.make_panel(Vector2(18, 18), Vector2(644, 214), "crt_amber")
 	_event_panel.add_child(ev_crt)
 
 	_event_title = Label.new()
 	_event_title.position = Vector2(16, 12)
-	_event_title.size = Vector2(516, 32)
+	_event_title.size = Vector2(612, 34)
 	_event_title.add_theme_font_size_override("font_size", 20)
 	_event_title.add_theme_color_override("font_color", Color(0.98, 0.80, 0.32))
 	ev_crt.add_child(_event_title)
 
 	_event_desc = RichTextLabel.new()
-	_event_desc.position = Vector2(16, 48)
-	_event_desc.size = Vector2(516, 142)
+	_event_desc.position = Vector2(16, 50)
+	_event_desc.size = Vector2(612, 152)
 	_event_desc.bbcode_enabled = true
 	_event_desc.add_theme_font_size_override("normal_font_size", 16)
 	_event_desc.add_theme_color_override("default_color", Color(0.92, 0.94, 0.88))
 	ev_crt.add_child(_event_desc)
 
 	_event_options_box = VBoxContainer.new()
-	_event_options_box.position = Vector2(22, 232)
-	_event_options_box.size = Vector2(544, 316)
+	_event_options_box.position = Vector2(22, 242)
+	_event_options_box.size = Vector2(636, 386)
 	_event_options_box.add_theme_constant_override("separation", 12)
 	_event_panel.add_child(_event_options_box)
 
-	# Painel de Mini-Games interativos Skeuomórficos
+	# Painel de Mini-Games interativos Skeuomórficos (Vertical 680x974)
 	_minigame_panel = ArkMinigamePanel.new()
 	_minigame_panel.minigame_finished.connect(_on_minigame_finished)
 	_hud_layer.add_child(_minigame_panel)
@@ -203,7 +211,7 @@ func _refresh_hud() -> void:
 	var cult_txt: String = ""
 	if GameState.has_active_trait("future_despot"):
 		cult_txt = "  |  CULTO: %d/5" % mini(GameState.despot_influence, 5)
-	_top_stats.text = "CICLO %d/%d  |  ENERGIA: %d  |  SUPRIM.: %d  |  MORAL: %d  |  POLÍT.: %d  |  RAD: %d%%%s" % [
+	_top_stats.text = "CICLO %d/%d  |  ENERGIA: %d  |  SUPRIM.: %d\nMORAL: %d  |  POLÍT.: %d  |  RAD: %d%%%s" % [
 		GameState.current_cycle,
 		GameState.TOTAL_CYCLES,
 		GameState.power,
@@ -229,7 +237,7 @@ func _focus_on_room(room_id: String, for_event: bool = false) -> void:
 	_focused_room_id = room_id
 	_cross_section.highlighted_room_id = room_id
 	var center: Vector2 = _cross_section.get_room_center(room_id)
-	_camera.focus_room(center, 1.65 if for_event else 1.85, for_event)
+	_camera.focus_room(center, 1.15 if for_event else 1.80, for_event)
 	for actor: ResidentActor in _actors:
 		actor.show_name_tag = (actor.assigned_room == room_id)
 
@@ -265,7 +273,6 @@ func _relocate_residents_for_event(ev: ArkEvent) -> void:
 			continue
 		var should_move: bool = false
 		if ev.id in ["despot_rise_1", "despot_rise_2", "political_privileges", "final_vote"]:
-			# Atos políticos/assembleias reúnem vários moradores na sala do ato!
 			should_move = (moved_count < 4)
 		elif ev.id == "secret_marrow_cure":
 			should_move = actor.data.profession_tag == "medic" or actor.data.has_trait("terminal_illness") or actor.data.has_trait("bone_marrow_match")
@@ -275,7 +282,7 @@ func _relocate_residents_for_event(ev: ArkEvent) -> void:
 			should_move = true
 
 		if should_move and actor.assigned_room != target_room:
-			var tx: float = lerpf(bounds.x + 20.0, bounds.y - 20.0, fmod(0.22 + float(moved_count) * 0.23, 0.92))
+			var tx: float = lerpf(bounds.x + 18.0, bounds.y - 18.0, fmod(0.22 + float(moved_count) * 0.23, 0.92))
 			var shaft: float = _cross_section.get_nearest_shaft_x(actor.position.x)
 			actor.migrate_to_room(target_room, Vector2(tx, floor_y), bounds, shaft)
 			moved_count += 1
@@ -304,7 +311,7 @@ func _show_event_panel(ev: ArkEvent) -> void:
 		else:
 			mg_label += "\n⚠ Sem especialista — dificuldade máxima!"
 
-		var mg_btn := _make_button(mg_label, Vector2.ZERO, Vector2(532, 86), Color(0.56, 0.24, 0.14), 16)
+		var mg_btn := _make_button(mg_label, Vector2.ZERO, Vector2(636, 92), Color(0.56, 0.24, 0.14), 16)
 		mg_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		mg_btn.pressed.connect(func() -> void:
 			AudioManager.play_click()
@@ -329,7 +336,7 @@ func _show_event_panel(ev: ArkEvent) -> void:
 			label_txt = "[BLOQUEADO] " + label_txt
 
 		var col: Color = Color(0.16, 0.36, 0.30) if (unlocked and not reqs.is_empty()) else Color(0.19, 0.22, 0.25)
-		var btn := _make_button(label_txt, Vector2.ZERO, Vector2(532, 74), col, 16)
+		var btn := _make_button(label_txt, Vector2.ZERO, Vector2(636, 82), col, 16)
 		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		btn.disabled = not unlocked
 		btn.pressed.connect(_on_event_option_chosen.bind(opt))
@@ -417,7 +424,7 @@ func _apply_event_resolution(opt: Dictionary) -> void:
 	_cross_section.emergency_room_id = ""
 	_event_panel.visible = false
 	_awaiting_decision = false
-	_status_banner.text = outcome.left(48) + ("..." if outcome.length() > 48 else "")
+	_status_banner.text = outcome.left(56) + ("..." if outcome.length() > 56 else "")
 	_refresh_hud()
 	_focus_overview()
 
@@ -450,7 +457,7 @@ func _go_to_ending() -> void:
 	get_tree().change_scene_to_file("res://scenes/phase3_ending/ending_scene.tscn")
 
 
-func _make_button(txt: String, pos: Vector2, sz: Vector2, bg_col: Color, font_sz: int = 15) -> Button:
+func _make_button(txt: String, pos: Vector2, sz: Vector2, bg_col: Color, font_sz: int = 16) -> Button:
 	var variant: String = "steel"
 	var txt_col := Color(0.94, 0.95, 0.90)
 	if bg_col.r > 0.45 and bg_col.g < 0.32:

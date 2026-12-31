@@ -1,9 +1,9 @@
 class_name ArkCamera
 extends Camera2D
 
-## Câmera 2D HD (1280x720) com zoom suave entre visão geral da Arca e foco em salas/eventos.
+## Câmera 2D Vertical Mobile (720x1280) com zoom suave entre visão geral da Arca e foco em salas/eventos.
 
-const OVERVIEW_POS: Vector2 = Vector2(640.0, 360.0)
+const OVERVIEW_POS: Vector2 = Vector2(360.0, 640.0)
 const OVERVIEW_ZOOM: Vector2 = Vector2(1.0, 1.0)
 
 var _tween: Tween
@@ -33,11 +33,11 @@ func zoom_to_overview(duration: float = 0.45) -> void:
 	_animate_to(OVERVIEW_POS, OVERVIEW_ZOOM, duration)
 
 
-func focus_room(room_center: Vector2, zoom_level: float = 1.75, shift_for_panel: bool = false, duration: float = 0.55) -> void:
+func focus_room(room_center: Vector2, zoom_level: float = 1.80, shift_for_panel: bool = false, duration: float = 0.55) -> void:
 	var target_pos: Vector2 = room_center
 	if shift_for_panel:
-		# Desloca o foco para a sala ficar bem enquadrada à esquerda do card de crise
-		target_pos += Vector2(155.0, 12.0)
+		# Desloca a câmera para baixo para a sala ficar bem enquadrada na janela superior acima do card de crise
+		target_pos += Vector2(0.0, 325.0)
 	_animate_to(target_pos, Vector2(zoom_level, zoom_level), duration)
 
 

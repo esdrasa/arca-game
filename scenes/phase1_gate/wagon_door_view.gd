@@ -165,18 +165,18 @@ func _build_smooth_overlays() -> void:
 	_stamp_box.add_child(_stamp_label)
 
 	_geiger_readout_lbl = Label.new()
-	_geiger_readout_lbl.position = Vector2(210, 354)
-	_geiger_readout_lbl.size = Vector2(256, 26)
+	_geiger_readout_lbl.position = Vector2(180, 424)
+	_geiger_readout_lbl.size = Vector2(332, 26)
 	_geiger_readout_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_geiger_readout_lbl.add_theme_font_size_override("font_size", 14)
+	_geiger_readout_lbl.add_theme_font_size_override("font_size", 15)
 	_geiger_readout_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.02, 0.95))
 	_geiger_readout_lbl.add_theme_constant_override("outline_size", 3)
 	_geiger_readout_lbl.visible = false
 	add_child(_geiger_readout_lbl)
 
 	_drive_status_lbl = Label.new()
-	_drive_status_lbl.position = Vector2(140, 26)
-	_drive_status_lbl.size = Vector2(396, 28)
+	_drive_status_lbl.position = Vector2(100, 28)
+	_drive_status_lbl.size = Vector2(492, 28)
 	_drive_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_drive_status_lbl.add_theme_font_size_override("font_size", 16)
 	_drive_status_lbl.add_theme_color_override("font_color", Color(0.98, 0.78, 0.30))
@@ -186,8 +186,8 @@ func _build_smooth_overlays() -> void:
 	add_child(_drive_status_lbl)
 
 	_inspect_hint_lbl = Label.new()
-	_inspect_hint_lbl.position = Vector2(100, 28)
-	_inspect_hint_lbl.size = Vector2(476, 24)
+	_inspect_hint_lbl.position = Vector2(60, 28)
+	_inspect_hint_lbl.size = Vector2(572, 24)
 	_inspect_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_inspect_hint_lbl.add_theme_font_size_override("font_size", 14)
 	_inspect_hint_lbl.add_theme_color_override("font_color", Color(0.54, 0.96, 0.90))
@@ -198,10 +198,11 @@ func _build_smooth_overlays() -> void:
 	add_child(_inspect_hint_lbl)
 
 	_rush_alert_lbl = Label.new()
-	_rush_alert_lbl.position = Vector2(44, 48)
-	_rush_alert_lbl.size = Vector2(588, 36)
+	_rush_alert_lbl.position = Vector2(36, 48)
+	_rush_alert_lbl.size = Vector2(620, 48)
 	_rush_alert_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_rush_alert_lbl.add_theme_font_size_override("font_size", 18)
+	_rush_alert_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_rush_alert_lbl.add_theme_font_size_override("font_size", 19)
 	_rush_alert_lbl.add_theme_color_override("font_color", Color(1.0, 0.28, 0.22))
 	_rush_alert_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.02, 0.96))
 	_rush_alert_lbl.add_theme_constant_override("outline_size", 4)
@@ -424,18 +425,18 @@ func _update_character_and_camera() -> void:
 	var h: float = _scene_root.size.y
 
 	if _char_rig != null and _char_rig.visible:
-		var sc: float = lerpf(0.26, 0.98, _walk_progress)
+		var sc: float = lerpf(0.28, 1.12, _walk_progress)
 		var cx: float = w * 0.50
-		var feet_y: float = lerpf(h * 0.58, h * 1.04, _walk_progress)
+		var feet_y: float = lerpf(h * 0.58, h * 1.03, _walk_progress)
 
 		if _is_boarding:
-			sc = lerpf(0.98, 1.32, _boarding_offset)
-			cx += _boarding_offset * 310.0
+			sc = lerpf(1.12, 1.44, _boarding_offset)
+			cx += _boarding_offset * 330.0
 			feet_y += _boarding_offset * 28.0
 		elif _rejected_behind_glass:
 			cx = w * 0.34 + sin(_time * 24.0) * 2.5
 			feet_y = h * 0.96
-			sc = 0.94
+			sc = 1.04
 
 		_char_rig.scale = Vector2(sc, sc)
 		_char_rig.position = Vector2(cx, feet_y)
