@@ -1,9 +1,9 @@
 extends Control
 
 ## Fase 1 — 36 Estações, Vagão Único Danificado (8 Vagas) — Fullscreen Mobile 720x1560:
-## - Preenche 100% da tela do Galaxy S24+ sem barras pretas e com fontes grandes legíveis (18-22px)
+## - Preenche 100% da tela do Galaxy S24+ sem barras pretas e com fontes grandes legíveis (18-23px)
 ## - Invasões rápidas e imprevisíveis (Cachorro, Rato e Maníaco) com 3 frames de ataque + fim de jogo letal
-## - Aparição única da família (Pai & Criança doente) com voz da criança ("Vai ficar tudo bem, pai?") ao recusar!
+## - Falas apenas escritas (sem vozes sintéticas), incluindo reações atrás do vidro ao barrar e diálogo emocionante da família!
 
 const GATE_TIME_SECONDS: float = 210.0
 const MAX_GEIGER_CHARGES: int = 6
@@ -36,11 +36,6 @@ var _rush_kind: String = ""
 var _rush_elapsed: float = 0.0
 var _rush_duration: float = 1.35
 
-# Estado de CORRIDA FINAL (estilo Last Route nas últimas estações ou últimos 52s — sem terminal, decisão só pelo semblante!)
-var _panic_mode_active: bool = false
-var _panic_auto_elapsed: float = 0.0
-var _panic_auto_duration: float = 2.65
-
 var _next_blast_timer: float = 17.0
 var _heartbeat_timer: float = 0.0
 var _rng := RandomNumberGenerator.new()
@@ -64,7 +59,6 @@ var _btn_dossier: Button
 var _btn_interrogate: Button
 var _btn_approve: Button
 var _btn_reject: Button
-var _btn_depart: Button
 var _end_overlay: ColorRect
 var _end_summary: Label
 var _btn_end_continue: Button
@@ -113,14 +107,6 @@ func _process(delta: float) -> void:
 		_portrait.update_rush_threat(rp)
 		if rp >= 1.0:
 			_on_rush_breached()
-	elif _panic_mode_active and not _transition_lock:
-		_panic_auto_elapsed += delta
-		var pp: float = clampf(_panic_auto_elapsed / _panic_auto_duration, 0.0, 1.0)
-		_progress_bar.visible = true
-		_progress_bar.value = pp * 100.0
-		if pp >= 1.0:
-			# Tempo esgotou na corrida final: o passageiro pula direto para dentro do vagão!
-			_on_approve_pressed()
 
 	_next_blast_timer -= delta
 	if _next_blast_timer <= 0.0:
@@ -326,18 +312,14 @@ func _build_ui() -> void:
 	SkeuoUI.style_progress_bar(_progress_bar, Color(0.32, 0.96, 0.48), Color(0.03, 0.08, 0.05))
 	add_child(_progress_bar)
 
-	# 3 Botões GIGANTES na zona do polegar (142px de altura, fonte 21px!)
-	_btn_approve = SkeuoUI.make_button("EMBARCAR\nNO VAGÃO", Vector2(26, 1254), Vector2(240, 142), "green", Color(0.92, 1.0, 0.94), 21)
+	# 2 Botões GIGANTES na zona do polegar ocupando toda a largura do console (326x142 cada, fonte 23px!)
+	_btn_approve = SkeuoUI.make_button("EMBARCAR\nNO VAGÃO", Vector2(26, 1254), Vector2(326, 142), "green", Color(0.92, 1.0, 0.94), 23)
 	_btn_approve.pressed.connect(_on_approve_pressed)
 	add_child(_btn_approve)
 
-	_btn_reject = SkeuoUI.make_button("BARRAR /\nFECHAR PORTA", Vector2(276, 1254), Vector2(246, 142), "red", Color(1.0, 0.94, 0.92), 21)
+	_btn_reject = SkeuoUI.make_button("BARRAR /\nFECHAR PORTA", Vector2(368, 1254), Vector2(326, 142), "red", Color(1.0, 0.94, 0.92), 23)
 	_btn_reject.pressed.connect(_on_reject_pressed)
 	add_child(_btn_reject)
-
-	_btn_depart = SkeuoUI.make_button("PARTIR\nESTAÇÃO >>", Vector2(532, 1254), Vector2(162, 142), "amber", Color(1.0, 0.96, 0.86), 18)
-	_btn_depart.pressed.connect(_on_depart_station_pressed)
-	add_child(_btn_depart)
 
 	# RODAPÉ: Túnel Ferroviário Grunge Deslizante (36 Estações) ocupando toda a base!
 	_rail_view = RailCartView.new()
@@ -393,49 +375,33 @@ func _load_current_stop() -> void:
 	_progress_bar.visible = false
 	_portrait.clear_rush_threat()
 
-	# CORRIDA FINAL (estilo Last Route!): nas últimas 6 estações OU nos últimos 52 segundos,
-	# o terminal queima e sobreviventes correm tentando embarcar sozinhos — decida só pelo semblante!
-	_panic_mode_active = (_time_left <= 52.0 or _stop_idx >= _stops.size() - 6)
-	_panic_auto_elapsed = 0.0
-	_panic_auto_duration = 2.65 if _time_left > 24.0 else 2.20
-
-	_portrait.set_resident_arriving(r, _stop_idx, 0, _panic_mode_active, _panic_auto_duration)
+	_portrait.set_resident_arriving(r, _stop_idx, 0)
 	_rail_view.set_current_gate(_stop_idx, r)
 
-	if _panic_mode_active:
-		SkeuoUI.style_progress_bar(_progress_bar, Color(0.96, 0.34, 0.22), Color(0.10, 0.04, 0.04))
-		_doc_label.text = (
-			"[color=#ff4d4d]⚠ CORRIDA FINAL — SERVIDOR OFF-LINE! (ONDA IMINENTE)[/color]\n" +
-			"SEM TEMPO PARA DOSSIÊS! Olhe o rosto, olhos, suor e se mostra passe na mão!\n" +
-			"[color=#ffd166]Se não fechar a porta, esta pessoa vai pular para dentro![/color]"
-		)
-		_quote_label.text = "[color=#ffd166]PASSAGEIRO CORRENDO PARA A PORTA:[/color]\n\"%s\"" % r.quote
-		_terminal_label.text = "[color=#ff595e]> TERMINAL QUEIMADO — DECIDA PELO SEMBLANTE!\n> BARRE OS SUSPEITOS ANTES QUE A BARRA ENCHA![/color]"
-	else:
-		SkeuoUI.style_progress_bar(_progress_bar, Color(0.32, 0.96, 0.48), Color(0.03, 0.08, 0.05))
-		_quote_label.text = "[color=#6aff84]%s:[/color]\n\"%s\"" % [r.display_name.to_upper(), r.quote]
+	SkeuoUI.style_progress_bar(_progress_bar, Color(0.32, 0.96, 0.48), Color(0.03, 0.08, 0.05))
+	_quote_label.text = "[color=#6aff84]%s:[/color]\n\"%s\"" % [r.display_name.to_upper(), r.quote]
 
-		var doc_color: String = "#55ff7a" if r.doc_status == "VÁLIDO" else "#ffb703"
-		var extra_txt: String = ""
-		if r.bribe_supplies > 0:
-			extra_txt = "  [color=#ffd166](+%d Sup.)[/color]" % r.bribe_supplies
-		elif r.has_trait("terminal_illness"):
-			extra_txt = "  [color=#ff8a8a](Criança doente)[/color]"
+	var doc_color: String = "#55ff7a" if r.doc_status == "VÁLIDO" else "#ffb703"
+	var extra_txt: String = ""
+	if r.bribe_supplies > 0:
+		extra_txt = "  [color=#ffd166](+%d Sup.)[/color]" % r.bribe_supplies
+	elif r.has_trait("terminal_illness"):
+		extra_txt = "  [color=#ff8a8a](Criança doente)[/color]"
 
-		_doc_label.text = (
-			"NOME: [color=#ffffff]%s[/color] (%d anos)\n" % [r.display_name, r.age] +
-			"FUNÇÃO: [color=#72efdd]%s[/color]  |  %s\n" % [r.profession, r.faction] +
-			"PASSAPORTE: [color=%s]%s[/color]%s" % [doc_color, r.doc_status, extra_txt]
-		)
+	_doc_label.text = (
+		"NOME: [color=#ffffff]%s[/color] (%d anos)\n" % [r.display_name, r.age] +
+		"FUNÇÃO: [color=#72efdd]%s[/color]  |  %s\n" % [r.profession, r.faction] +
+		"PASSAPORTE: [color=%s]%s[/color]%s" % [doc_color, r.doc_status, extra_txt]
+	)
 
-		_terminal_label.text = "[color=#4ef570]> TERMINAL ATIVO // ESTAÇÃO E%02d.\n> Observe se mostra o passe na mão, use [ZOOM ROSTO] e vigie invasores![/color]" % (_stop_idx + 1)
+	_terminal_label.text = "[color=#4ef570]> TERMINAL ATIVO // ESTAÇÃO E%02d.\n> Observe se mostra o passe na mão, use [ZOOM ROSTO] e vigie invasores![/color]" % (_stop_idx + 1)
 
 	_refresh_battery_ui()
 	_refresh_tool_buttons()
 	_update_top_bar(clampf(1.0 - (_time_left / GATE_TIME_SECONDS), 0.0, 1.0))
 
 	var threat: String = String(stop.get("rush_threat", ""))
-	if threat != "" and not _panic_mode_active:
+	if threat != "":
 		stop["rush_threat"] = ""
 		_schedule_rush_threat(threat)
 
@@ -484,7 +450,7 @@ func _on_block_rush() -> void:
 	_portrait.clear_rush_threat()
 	_btn_reject.text = "BARRAR /\nFECHAR PORTA"
 	_rail_view.animate_reject_and_advance(_stop_idx + 1)
-	await _portrait.play_reject_and_drive_sequence(false, false)
+	await _portrait.play_reject_and_drive_sequence("", false)
 	_stop_idx += 1
 	_person_in_stop_idx = 0
 	_load_current_stop()
@@ -526,17 +492,15 @@ func _refresh_battery_ui() -> void:
 
 func _refresh_tool_buttons() -> void:
 	var busy: bool = _active_task != "" or _transition_lock or _phase_finished or _rush_active
-	var offline: bool = _panic_mode_active
 	_btn_inspect.disabled = _transition_lock or _phase_finished or _rush_active
 	_btn_inspect.text = "SAIR ZOOM" if _inspect_active else "ZOOM ROSTO"
-	_btn_geiger.disabled = busy or offline or _geiger_checked or _geiger_charges <= 0
-	_btn_geiger.text = "OFF-LINE" if offline else ("SEM BAT." if _geiger_charges <= 0 else ("GEIGER OK" if _geiger_checked else "GEIGER (%d)" % _geiger_charges))
-	_btn_dossier.disabled = busy or offline or _dossier_checked or _dossier_queries <= 0
-	_btn_dossier.text = "OFF-LINE" if offline else ("SEM LINK" if _dossier_queries <= 0 else ("DOSSIÊ OK" if _dossier_checked else "DOSSIÊ (%d)" % _dossier_queries))
-	_btn_interrogate.disabled = busy or offline or _interrogated
-	_btn_interrogate.text = "SEM TEMPO" if offline else ("PERG. OK" if _interrogated else "PERGUNTAR")
+	_btn_geiger.disabled = busy or _geiger_checked or _geiger_charges <= 0
+	_btn_geiger.text = "SEM BAT." if _geiger_charges <= 0 else ("GEIGER OK" if _geiger_checked else "GEIGER (%d)" % _geiger_charges)
+	_btn_dossier.disabled = busy or _dossier_checked or _dossier_queries <= 0
+	_btn_dossier.text = "SEM LINK" if _dossier_queries <= 0 else ("DOSSIÊ OK" if _dossier_checked else "DOSSIÊ (%d)" % _dossier_queries)
+	_btn_interrogate.disabled = busy or _interrogated
+	_btn_interrogate.text = "PERG. OK" if _interrogated else "PERGUNTAR"
 	_btn_approve.disabled = _transition_lock or _phase_finished or _rush_active
-	_btn_depart.disabled = _transition_lock or _phase_finished or _rush_active
 
 
 func _update_top_bar(urgency: float) -> void:
@@ -641,7 +605,6 @@ func _on_approve_pressed() -> void:
 	GameState.approve_resident(r)
 	_portrait.show_stamp(true)
 	AudioManager.play_stamp_approve()
-	AudioManager.play_board_thanks(_portrait.is_current_female())
 	_refresh_tool_buttons()
 
 	if GameState.approved_residents.size() >= GameState.MAX_ARK_SLOTS:
@@ -655,6 +618,32 @@ func _on_approve_pressed() -> void:
 	_stop_idx += 1
 	_person_in_stop_idx = 0
 	_load_current_stop()
+
+
+func _build_reject_line(r: ResidentData) -> String:
+	if r.has_trait("terminal_illness") or r.is_pair:
+		if r.display_name.contains("Sofia"):
+			return "Sofia: \"Vai ficar tudo bem, pai?... Eu tô com frio...\"\nMarcos: \"Vai sim, filha... segura minha mão, não olha pra trás...\""
+		return "Pedro: \"Vai ficar tudo bem, pai?... Tá doendo...\"\nCarlos: \"Vai sim, filho... o papai tá aqui com você, segura firme...\""
+	if r.profession_tag == "politician" or r.has_trait("corrupt"):
+		return "\"Você vai se arrepender de barrar alguém do Conselho! Abra esta porta!\""
+	if r.has_trait("contaminated"):
+		return "\"Por favor! É só cansaço, eu juro que não estou contaminado! Não fecha!\""
+	if r.has_trait("spy"):
+		return "\"Maldito... você não faz ideia de quem acabou de deixar para fora!\""
+	if r.has_trait("future_despot"):
+		return "\"Sem minha visão, vocês vão se destruir dentro dessa Arca!\""
+	if r.profession_tag == "medic" or r.profession_tag == "scientist" or r.profession_tag == "engineer":
+		return "\"Vocês vão precisar do meu conhecimento lá dentro! Abre essa porta!\""
+	if r.profession_tag == "religious":
+		return "\"Que Deus perdoe a dureza do seu coração neste último dia...\""
+	var generic_lines: Array[String] = [
+		"\"EI! ABRE ESSA PORTA! Ainda tem vaga aí dentro, não me abandona!\"",
+		"\"POR FAVOR! A onda de choque já está vindo! Não me deixa aqui no escuro!\"",
+		"\"Não fecha! Eu trabalho em qualquer coisa, só me deixa entrar!\"",
+		"\"Você vai mesmo me deixar morrer nesta plataforma?! Abre!!\""
+	]
+	return generic_lines[absi(r.id.hash() + _stop_idx) % generic_lines.size()]
 
 
 func _on_reject_pressed() -> void:
@@ -671,40 +660,20 @@ func _on_reject_pressed() -> void:
 	_cancel_active_task()
 	_transition_lock = true
 	var is_child_family: bool = r.has_trait("terminal_illness") or r.is_pair
+	var reject_line: String = _build_reject_line(r)
 	GameState.reject_resident(r)
 	_portrait.show_stamp(false)
 	_refresh_tool_buttons()
 
 	if is_child_family:
-		_quote_label.text = "[color=#ffd6c2]CRIANÇA (ATRAVÉS DO VIDRO):[/color]\n\"Vai ficar tudo bem, pai?...\""
-		_terminal_label.text = "[color=#ff9f9f]> Você fechou a porta para a família com a criança doente.\n> O eco da voz dela atravessa o vidro blindado...[/color]"
+		_quote_label.text = "[color=#ffd6c2]FAMÍLIA (ATRÁS DO VIDRO):[/color]\n%s" % reject_line
+		_terminal_label.text = "[color=#ff9f9f]> Você fechou a porta para o pai e a criança doente.\n> O olhar assustado dela permanece colado no vidro blindado enquanto o vagão parte...[/color]"
+	else:
+		_quote_label.text = "[color=#ff9e7d]%s (ATRÁS DO VIDRO):[/color]\n%s" % [r.display_name.to_upper(), reject_line]
+		_terminal_label.text = "[color=#ffaa77]> Porta selada. %s ficou para trás na estação E%02d.[/color]" % [r.display_name, _stop_idx + 1]
 
 	_rail_view.animate_reject_and_advance(_stop_idx + 1)
-	await _portrait.play_reject_and_drive_sequence(is_child_family, not is_child_family)
-	_stop_idx += 1
-	_person_in_stop_idx = 0
-	_load_current_stop()
-
-
-func _on_depart_station_pressed() -> void:
-	if _phase_finished or _transition_lock or _rush_active:
-		return
-	_cancel_active_task()
-	_transition_lock = true
-	var ppl: Array = _stops[_stop_idx]["people"]
-	var leaving_child_family: bool = false
-	for i in range(_person_in_stop_idx, ppl.size()):
-		var res: ResidentData = ppl[i] as ResidentData
-		if res.has_trait("terminal_illness") or res.is_pair:
-			leaving_child_family = true
-		GameState.reject_resident(res)
-	if leaving_child_family:
-		_quote_label.text = "[color=#ffd6c2]CRIANÇA (ATRAVÉS DO VIDRO):[/color]\n\"Vai ficar tudo bem, pai?...\""
-		_terminal_label.text = "[color=#ff9f9f]> O vagão partiu deixando a criança doente e o pai na plataforma...[/color]"
-	_portrait.show_stamp(false)
-	_refresh_tool_buttons()
-	_rail_view.animate_reject_and_advance(_stop_idx + 1)
-	await _portrait.play_reject_and_drive_sequence(leaving_child_family, not leaving_child_family)
+	await _portrait.play_reject_and_drive_sequence(reject_line, is_child_family)
 	_stop_idx += 1
 	_person_in_stop_idx = 0
 	_load_current_stop()

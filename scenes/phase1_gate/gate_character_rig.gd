@@ -98,7 +98,6 @@ var mode: RigMode = RigMode.WAITING
 var silhouette_mix: float = 0.0
 var light_flicker: float = 1.0
 var is_talking: bool = false
-var panic_rush_mode: bool = false
 
 var _time: float = 0.0
 var _walk_phase: float = 0.0
@@ -408,11 +407,11 @@ func _process(delta: float) -> void:
 	_talk_blend = lerpf(_talk_blend, 1.0 if is_talking else 0.0, clampf(delta * 9.0, 0.0, 1.0))
 
 	# Estende a mão com o documento assim que sai da sombra e chega à porta!
-	var want_pass: float = 1.0 if (_shows_pass_in_hand and silhouette_mix < 0.25 and (mode == RigMode.WAITING or (panic_rush_mode and mode == RigMode.WALKING))) else 0.0
+	var want_pass: float = 1.0 if (_shows_pass_in_hand and silhouette_mix < 0.25 and mode == RigMode.WAITING) else 0.0
 	_pass_extend = lerpf(_pass_extend, want_pass, clampf(delta * 6.5, 0.0, 1.0))
 
 	if _walk_blend > 0.01:
-		_walk_phase += delta * (12.8 if panic_rush_mode else 9.6)
+		_walk_phase += delta * 9.6
 
 	var cough_amt: float = 0.0
 	if resident != null and (resident.visual_signs.has("mouth_bleed") or resident.has_trait("contaminated")):
@@ -536,7 +535,12 @@ func _draw_facial_expression(fx: float, eye_y: float, mouth_y: float, vis_alpha:
 	var blink_t: float = fmod(_time + float(absi(resident.id.hash()) % 5) * 0.7, 4.4)
 
 	if mode == RigMode.REJECTED_GLASS:
-		# 00:09 -> 00:10 Last Route: sobrancelhas tensas, olhos arregalados e boca ESCANCARADA gritando!
+		if _is_pair_sprite:
+			# Expressão triste e preocupada do pai (sem grito caricato)
+			draw_line(Vector2(fx - 14.0, eye_y - 5.5), Vector2(fx - 4.0, eye_y - 9.0), brow_col, 2.4)
+			draw_line(Vector2(fx + 14.0, eye_y - 5.5), Vector2(fx + 4.0, eye_y - 9.0), brow_col, 2.4)
+			return
+		# Sobrancelhas tensas, olhos arregalados e boca aberta gritando atrás do vidro!
 		draw_line(Vector2(fx - 15.0, eye_y - 9.0), Vector2(fx - 4.0, eye_y - 5.5), brow_col, 2.8)
 		draw_line(Vector2(fx + 15.0, eye_y - 9.0), Vector2(fx + 4.0, eye_y - 5.5), brow_col, 2.8)
 		var scream_open: float = 4.5 + (6.5 if _reject_time > 0.22 else 1.5) + absf(sin(_time * 24.0)) * 2.5
@@ -555,15 +559,14 @@ func _draw_facial_expression(fx: float, eye_y: float, mouth_y: float, vis_alpha:
 		# Arrogante / confiante ("carteirada")
 		draw_line(Vector2(fx - 14.0, eye_y - 6.5), Vector2(fx - 4.0, eye_y - 8.0), brow_col, 2.2)
 		draw_line(Vector2(fx + 4.0, eye_y - 8.0), Vector2(fx + 14.0, eye_y - 6.5), brow_col, 2.2)
-	elif panic_rush_mode or resident.has_trait("contaminated") or resident.has_trait("spy") or resident.has_trait("terminal_illness"):
+	elif resident.has_trait("contaminated") or resident.has_trait("spy") or resident.has_trait("terminal_illness"):
 		# Ansioso / assustado (sobrancelhas inclinadas para dentro)
 		draw_line(Vector2(fx - 14.0, eye_y - 5.5), Vector2(fx - 4.0, eye_y - 8.8), brow_col, 2.2)
 		draw_line(Vector2(fx + 14.0, eye_y - 5.5), Vector2(fx + 4.0, eye_y - 8.8), brow_col, 2.2)
 
-	# Boca animada abrindo e fechando durante fala / corrida desesperada!
-	if is_talking or panic_rush_mode:
-		var spd: float = 22.0 if is_talking else 14.0
-		var m_open: float = maxf(0.0, sin(_time * spd)) * (5.5 if is_talking else 4.0)
+	# Boca animada abrindo e fechando durante fala!
+	if is_talking:
+		var m_open: float = maxf(0.0, sin(_time * 22.0)) * 5.5
 		if m_open > 0.9:
 			draw_rect(Rect2(fx - 5.8, mouth_y - 1.5, 11.6, m_open), Color(0.12, 0.04, 0.04, 0.88 * vis_alpha))
 

@@ -56,7 +56,6 @@ var _is_driving: bool = false
 var _drive_scroll: float = 0.0
 var _rejected_behind_glass: bool = false
 var _queue_silhouettes: int = 0
-var _panic_sprint: bool = false
 var _walk_tween: Tween
 
 var _inspect_zoom: float = 0.0
@@ -83,7 +82,8 @@ var _stamp_label: Label
 var _geiger_readout_lbl: Label
 var _drive_status_lbl: Label
 var _inspect_hint_lbl: Label
-var _child_plea_lbl: Label
+var _reject_quote_bg: ColorRect
+var _reject_quote_lbl: Label
 
 var _rush_kind: String = ""
 var _rush_progress: float = 0.0
@@ -230,19 +230,25 @@ func _build_smooth_overlays() -> void:
 	_rush_alert_lbl.visible = false
 	add_child(_rush_alert_lbl)
 
-	# Legenda dramática para a voz da criança atrás do vidro ao ser rejeitada
-	_child_plea_lbl = Label.new()
-	_child_plea_lbl.position = Vector2(28, 434)
-	_child_plea_lbl.size = Vector2(640, 74)
-	_child_plea_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_child_plea_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_child_plea_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_child_plea_lbl.add_theme_font_size_override("font_size", 26)
-	_child_plea_lbl.add_theme_color_override("font_color", Color(1.0, 0.94, 0.86))
-	_child_plea_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.02, 0.98))
-	_child_plea_lbl.add_theme_constant_override("outline_size", 5)
-	_child_plea_lbl.visible = false
-	add_child(_child_plea_lbl)
+	# Caixa de legenda escrita para a fala atrás do vidro ao barrar/recusar um sobrevivente
+	_reject_quote_bg = ColorRect.new()
+	_reject_quote_bg.position = Vector2(26, 404)
+	_reject_quote_bg.size = Vector2(644, 114)
+	_reject_quote_bg.color = Color(0.03, 0.035, 0.04, 0.86)
+	_reject_quote_bg.visible = false
+	add_child(_reject_quote_bg)
+
+	_reject_quote_lbl = Label.new()
+	_reject_quote_lbl.position = Vector2(14, 8)
+	_reject_quote_lbl.size = Vector2(616, 98)
+	_reject_quote_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_reject_quote_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_reject_quote_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_reject_quote_lbl.add_theme_font_size_override("font_size", 21)
+	_reject_quote_lbl.add_theme_color_override("font_color", Color(1.0, 0.94, 0.86))
+	_reject_quote_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.02, 0.98))
+	_reject_quote_lbl.add_theme_constant_override("outline_size", 4)
+	_reject_quote_bg.add_child(_reject_quote_lbl)
 
 
 func start_rush_threat(kind: String) -> void:
@@ -309,9 +315,8 @@ func is_current_female() -> bool:
 	return _char_rig != null and _char_rig.is_female_current()
 
 
-func set_resident_arriving(r: ResidentData, gate_index: int, remaining_in_queue: int, is_panic_rush: bool = false, panic_dur: float = 2.55) -> void:
+func set_resident_arriving(r: ResidentData, gate_index: int, remaining_in_queue: int) -> void:
 	resident = r
-	_panic_sprint = is_panic_rush
 	set_inspect_zoom(false)
 	_current_bg_idx = gate_index % maxi(_station_textures.size(), 1)
 	_queue_silhouettes = clampi(remaining_in_queue, 0, 2)
@@ -326,17 +331,16 @@ func set_resident_arriving(r: ResidentData, gate_index: int, remaining_in_queue:
 		_geiger_readout_lbl.visible = false
 	if _drive_status_lbl != null:
 		_drive_status_lbl.visible = false
-	if _child_plea_lbl != null:
-		_child_plea_lbl.visible = false
+	if _reject_quote_bg != null:
+		_reject_quote_bg.visible = false
 
 	_char_rig.set_resident(r)
-	_char_rig.panic_rush_mode = is_panic_rush
 	_char_rig.visible = (r != null)
 	_char_rig.mode = GateCharacterRig.RigMode.WALKING
 	_char_rig.is_talking = false
 
-	_animate_door(1.0, 0.24 if is_panic_rush else 0.36)
-	AudioManager.play_wet_footsteps(1.28 if is_panic_rush else 1.0)
+	_animate_door(1.0, 0.36)
+	AudioManager.play_wet_footsteps(1.0)
 	_walk_progress = 0.0
 	_is_walking = true
 	if _walk_tween != null and _walk_tween.is_valid():
@@ -344,14 +348,11 @@ func set_resident_arriving(r: ResidentData, gate_index: int, remaining_in_queue:
 	_walk_tween = create_tween()
 	_walk_tween.set_trans(Tween.TRANS_SINE)
 	_walk_tween.set_ease(Tween.EASE_OUT)
-	var approach_dur: float = maxf(panic_dur * 0.88, 1.1) if is_panic_rush else 1.25
-	_walk_tween.tween_property(self, "_walk_progress", 1.0, approach_dur)
+	_walk_tween.tween_property(self, "_walk_progress", 1.0, 1.25)
 	_walk_tween.finished.connect(func() -> void:
 		_is_walking = false
 		if not _is_boarding and not _rejected_behind_glass:
 			_char_rig.mode = GateCharacterRig.RigMode.WAITING
-			if not is_panic_rush and _char_rig.shows_vip_carteirada():
-				AudioManager.play_politician_pass()
 	)
 
 
@@ -373,7 +374,7 @@ func play_board_and_drive_sequence() -> void:
 	await _play_driving_between_stops(0.55)
 
 
-func play_reject_and_drive_sequence(play_child_plea: bool = false, play_voice_scream: bool = true) -> void:
+func play_reject_and_drive_sequence(reject_line: String = "", is_child_family: bool = false) -> void:
 	set_inspect_zoom(false)
 	if _walk_tween != null and _walk_tween.is_valid():
 		_walk_tween.kill()
@@ -383,27 +384,31 @@ func play_reject_and_drive_sequence(play_child_plea: bool = false, play_voice_sc
 	_animate_door(0.0, 0.18)
 	AudioManager.play_door_slam()
 
-	if play_child_plea:
-		await get_tree().create_timer(0.24).timeout
-		AudioManager.play_child_plea()
-		_child_plea_lbl.text = "\"Vai ficar tudo bem, pai?...\""
-		_child_plea_lbl.visible = true
-		_child_plea_lbl.modulate.a = 0.0
-		var tw_p := create_tween()
-		tw_p.tween_property(_child_plea_lbl, "modulate:a", 1.0, 0.35)
-		await get_tree().create_timer(2.65).timeout
-		_child_plea_lbl.visible = false
-	else:
-		if play_voice_scream and resident != null:
-			await get_tree().create_timer(0.16).timeout
-			AudioManager.play_reject_voice(_char_rig.is_female_current())
-			await get_tree().create_timer(0.76).timeout
+	if reject_line != "":
+		await get_tree().create_timer(0.20).timeout
+		if is_child_family:
+			AudioManager.play_sad_chime()
+			_reject_quote_bg.color = Color(0.06, 0.03, 0.035, 0.90)
+			_reject_quote_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.82))
+			_reject_quote_lbl.add_theme_font_size_override("font_size", 21)
 		else:
-			await get_tree().create_timer(0.72).timeout
+			AudioManager.play_stamp_reject()
+			_reject_quote_bg.color = Color(0.03, 0.035, 0.04, 0.86)
+			_reject_quote_lbl.add_theme_color_override("font_color", Color(1.0, 0.95, 0.86))
+			_reject_quote_lbl.add_theme_font_size_override("font_size", 22)
+		_reject_quote_lbl.text = reject_line
+		_reject_quote_bg.visible = true
+		_reject_quote_bg.modulate.a = 0.0
+		var tw_p := create_tween()
+		tw_p.tween_property(_reject_quote_bg, "modulate:a", 1.0, 0.25)
+		await get_tree().create_timer(2.85 if is_child_family else 1.45).timeout
+		_reject_quote_bg.visible = false
+	else:
+		await get_tree().create_timer(0.65).timeout
 
 	_rejected_behind_glass = false
 	_char_rig.visible = false
-	await _play_driving_between_stops(0.40 if _panic_sprint else 0.56)
+	await _play_driving_between_stops(0.56)
 
 
 func close_doors() -> void:
@@ -504,10 +509,16 @@ func _update_character_and_camera() -> void:
 			cx += _boarding_offset * 340.0
 			feet_y += _boarding_offset * 28.0
 		elif _rejected_behind_glass:
-			# Close-up dramático do rosto colado na janela esquerda da porta vermelha fechada (Last Route 00:09-00:10!)
-			cx = w * 0.285 + sin(_time * 26.0) * 2.5
-			feet_y = h * 1.22
-			sc = 1.44
+			if resident != null and resident.is_pair:
+				# Enquadra o pai e a criança doente juntos olhando preocupados através dos vidros das portas fechadas
+				cx = w * 0.46 + sin(_time * 8.0) * 1.2
+				feet_y = h * 1.08
+				sc = 1.20
+			else:
+				# Close-up dramático do rosto colado na janela esquerda da porta vermelha fechada
+				cx = w * 0.285 + sin(_time * 26.0) * 2.5
+				feet_y = h * 1.22
+				sc = 1.44
 
 		_char_rig.scale = Vector2(sc, sc)
 		_char_rig.position = Vector2(cx, feet_y)
