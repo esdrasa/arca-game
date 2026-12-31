@@ -55,7 +55,9 @@ var _is_boarding: bool = false
 var _is_driving: bool = false
 var _drive_scroll: float = 0.0
 var _rejected_behind_glass: bool = false
-var _queue_silhouettes: int = 2
+var _queue_silhouettes: int = 0
+var _panic_sprint: bool = false
+var _walk_tween: Tween
 
 var _inspect_zoom: float = 0.0
 var _inspect_enabled: bool = false
@@ -303,8 +305,13 @@ func set_talking(talking: bool) -> void:
 		_char_rig.is_talking = talking
 
 
-func set_resident_arriving(r: ResidentData, gate_index: int, remaining_in_queue: int) -> void:
+func is_current_female() -> bool:
+	return _char_rig != null and _char_rig.is_female_current()
+
+
+func set_resident_arriving(r: ResidentData, gate_index: int, remaining_in_queue: int, is_panic_rush: bool = false, panic_dur: float = 2.55) -> void:
 	resident = r
+	_panic_sprint = is_panic_rush
 	set_inspect_zoom(false)
 	_current_bg_idx = gate_index % maxi(_station_textures.size(), 1)
 	_queue_silhouettes = clampi(remaining_in_queue, 0, 2)
@@ -323,21 +330,28 @@ func set_resident_arriving(r: ResidentData, gate_index: int, remaining_in_queue:
 		_child_plea_lbl.visible = false
 
 	_char_rig.set_resident(r)
+	_char_rig.panic_rush_mode = is_panic_rush
 	_char_rig.visible = (r != null)
 	_char_rig.mode = GateCharacterRig.RigMode.WALKING
 	_char_rig.is_talking = false
 
-	_animate_door(1.0, 0.36)
+	_animate_door(1.0, 0.24 if is_panic_rush else 0.36)
+	AudioManager.play_wet_footsteps(1.28 if is_panic_rush else 1.0)
 	_walk_progress = 0.0
 	_is_walking = true
-	var tw := create_tween()
-	tw.set_trans(Tween.TRANS_SINE)
-	tw.set_ease(Tween.EASE_OUT)
-	tw.tween_property(self, "_walk_progress", 1.0, 1.05)
-	tw.finished.connect(func() -> void:
+	if _walk_tween != null and _walk_tween.is_valid():
+		_walk_tween.kill()
+	_walk_tween = create_tween()
+	_walk_tween.set_trans(Tween.TRANS_SINE)
+	_walk_tween.set_ease(Tween.EASE_OUT)
+	var approach_dur: float = maxf(panic_dur * 0.88, 1.1) if is_panic_rush else 1.25
+	_walk_tween.tween_property(self, "_walk_progress", 1.0, approach_dur)
+	_walk_tween.finished.connect(func() -> void:
 		_is_walking = false
 		if not _is_boarding and not _rejected_behind_glass:
 			_char_rig.mode = GateCharacterRig.RigMode.WAITING
+			if not is_panic_rush and _char_rig.shows_vip_carteirada():
+				AudioManager.play_politician_pass()
 	)
 
 
@@ -359,16 +373,18 @@ func play_board_and_drive_sequence() -> void:
 	await _play_driving_between_stops(0.55)
 
 
-func play_reject_and_drive_sequence(play_child_plea: bool = false) -> void:
+func play_reject_and_drive_sequence(play_child_plea: bool = false, play_voice_scream: bool = true) -> void:
 	set_inspect_zoom(false)
+	if _walk_tween != null and _walk_tween.is_valid():
+		_walk_tween.kill()
 	_rejected_behind_glass = true
 	_char_rig.mode = GateCharacterRig.RigMode.REJECTED_GLASS
 	_shake_amount = 9.0
-	_animate_door(0.0, 0.20)
+	_animate_door(0.0, 0.18)
 	AudioManager.play_door_slam()
 
 	if play_child_plea:
-		await get_tree().create_timer(0.26).timeout
+		await get_tree().create_timer(0.24).timeout
 		AudioManager.play_child_plea()
 		_child_plea_lbl.text = "\"Vai ficar tudo bem, pai?...\""
 		_child_plea_lbl.visible = true
@@ -378,11 +394,16 @@ func play_reject_and_drive_sequence(play_child_plea: bool = false) -> void:
 		await get_tree().create_timer(2.65).timeout
 		_child_plea_lbl.visible = false
 	else:
-		await get_tree().create_timer(0.82).timeout
+		if play_voice_scream and resident != null:
+			await get_tree().create_timer(0.16).timeout
+			AudioManager.play_reject_voice(_char_rig.is_female_current())
+			await get_tree().create_timer(0.76).timeout
+		else:
+			await get_tree().create_timer(0.72).timeout
 
 	_rejected_behind_glass = false
 	_char_rig.visible = false
-	await _play_driving_between_stops(0.58)
+	await _play_driving_between_stops(0.40 if _panic_sprint else 0.56)
 
 
 func close_doors() -> void:
@@ -474,7 +495,7 @@ func _update_character_and_camera() -> void:
 	var h: float = _scene_root.size.y
 
 	if _char_rig != null and _char_rig.visible:
-		var sc: float = lerpf(0.32, 1.24, _walk_progress)
+		var sc: float = lerpf(0.30, 1.24, _walk_progress)
 		var cx: float = w * 0.50
 		var feet_y: float = lerpf(h * 0.58, h * 1.02, _walk_progress)
 
@@ -483,16 +504,18 @@ func _update_character_and_camera() -> void:
 			cx += _boarding_offset * 340.0
 			feet_y += _boarding_offset * 28.0
 		elif _rejected_behind_glass:
-			cx = w * 0.36 + sin(_time * 24.0) * 2.5
-			feet_y = h * 0.96
-			sc = 1.14
+			# Close-up dramático do rosto colado na janela esquerda da porta vermelha fechada (Last Route 00:09-00:10!)
+			cx = w * 0.285 + sin(_time * 26.0) * 2.5
+			feet_y = h * 1.22
+			sc = 1.44
 
 		_char_rig.scale = Vector2(sc, sc)
 		_char_rig.position = Vector2(cx, feet_y)
 
-		var sil: float = lerpf(0.92, 0.0, clampf((_walk_progress - 0.12) / 0.88, 0.0, 1.0))
+		# Efeito Last Route (00:05 -> 00:08): vem totalmente na sombra escura e só revela o rosto perto da porta!
+		var sil: float = lerpf(0.98, 0.0, clampf((_walk_progress - 0.52) / 0.44, 0.0, 1.0))
 		if _rejected_behind_glass:
-			sil = 0.16
+			sil = 0.08
 		var flick: float = 0.95 + 0.05 * sin(_time * (15.0 + urgency * 18.0))
 		if fmod(_time, maxf(2.2, 5.4 - urgency * 3.2)) < 0.12:
 			flick = 0.70

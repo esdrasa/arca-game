@@ -12,6 +12,7 @@ var _time_left: float = 20.0
 var _max_time: float = 20.0
 var _has_specialist: bool = false
 var _specialist_name: String = ""
+var _cycle_num: int = 1
 var _rng := RandomNumberGenerator.new()
 var _beep_accum: float = 0.0
 var _time: float = 0.0
@@ -144,10 +145,11 @@ func _build_frame() -> void:
 	st_crt.add_child(_status_lbl)
 
 
-func start_minigame(kind: String, has_specialist: bool, specialist_name: String) -> void:
+func start_minigame(kind: String, has_specialist: bool, specialist_name: String, cycle_num: int = 1) -> void:
 	_kind = kind
 	_has_specialist = has_specialist
 	_specialist_name = specialist_name
+	_cycle_num = clampi(cycle_num, 1, 12)
 	_active = true
 	_beep_accum = 0.0
 	visible = true
@@ -155,12 +157,13 @@ func start_minigame(kind: String, has_specialist: bool, specialist_name: String)
 	for c in _body.get_children():
 		c.queue_free()
 
+	var tier_txt: String = "NÍVEL III (EXTREMO)" if _cycle_num >= 9 else ("NÍVEL II (TENSO)" if _cycle_num >= 5 else "NÍVEL I")
 	if _has_specialist:
-		_assist_lbl.text = "★ MODO FÁCIL — %s opera o módulo com você!" % _specialist_name
+		_assist_lbl.text = "★ %s — %s ajuda no módulo (%s)" % [tier_txt, _specialist_name, "Fácil/Médio" if _cycle_num < 9 else "Difícil"]
 		_assist_lbl.add_theme_color_override("font_color", Color(0.46, 0.98, 0.66))
 	else:
-		_assist_lbl.text = "⚠ MODO DIFÍCIL — Sem especialista! Precisão máxima!"
-		_assist_lbl.add_theme_color_override("font_color", Color(1.0, 0.44, 0.28))
+		_assist_lbl.text = "⚠ %s — SEM ESPECIALISTA! Tempo crítico e precisão máxima!" % tier_txt
+		_assist_lbl.add_theme_color_override("font_color", Color(1.0, 0.40, 0.24))
 
 	match _kind:
 		"wires":
@@ -229,11 +232,12 @@ func _finish(success: bool, summary: String) -> void:
 # ==============================================================================
 func _setup_wires() -> void:
 	_title_lbl.text = "⚡ CAIXA DE JUNÇÃO — FIOS"
-	_max_time = 28.0 if _has_specialist else 13.5
+	var scale_t: float = clampf(float(_cycle_num - 1) / 11.0, 0.0, 1.0)
+	_max_time = lerpf(24.0, 15.0, scale_t) if _has_specialist else lerpf(13.0, 9.5, scale_t)
 	_time_left = _max_time
 	_wire_strikes = 0
 
-	var wire_count: int = 4 if _has_specialist else 5
+	var wire_count: int = 4 if (_has_specialist and _cycle_num <= 6) else 5
 	var palette: Array[String] = ["VERMELHO", "AZUL", "AMARELO", "BRANCO"]
 	_wire_colors.clear()
 	_wire_cut.clear()
@@ -406,12 +410,13 @@ func _on_wire_cut(idx: int, btn: Button) -> void:
 # ==============================================================================
 func _setup_distributor() -> void:
 	_title_lbl.text = "⚙ CALIBRADOR DE ROTORES"
-	_max_time = 28.0 if _has_specialist else 14.0
+	var scale_t: float = clampf(float(_cycle_num - 1) / 11.0, 0.0, 1.0)
+	_max_time = lerpf(24.0, 15.5, scale_t) if _has_specialist else lerpf(13.5, 10.0, scale_t)
 	_time_left = _max_time
 	_dist_locked = [false, false, false]
 	_dist_current = 0
-	_dist_zone_half = 0.68 if _has_specialist else 0.26
-	var speed_mult: float = 0.55 if _has_specialist else 1.28
+	_dist_zone_half = lerpf(0.56, 0.34, scale_t) if _has_specialist else lerpf(0.28, 0.20, scale_t)
+	var speed_mult: float = lerpf(0.72, 1.15, scale_t) if _has_specialist else lerpf(1.25, 1.62, scale_t)
 	_dist_speeds = [2.4 * speed_mult, 3.1 * speed_mult, 3.8 * speed_mult]
 	_dist_angles = [_rng.randf_range(1.2, 5.0), _rng.randf_range(1.2, 5.0), _rng.randf_range(1.2, 5.0)]
 
@@ -511,9 +516,10 @@ func _on_distributor_lock_pressed() -> void:
 # ==============================================================================
 func _setup_reactor_seq() -> void:
 	_title_lbl.text = "💻 FIREWALL DE ACESSO 3×3"
-	_max_time = 32.0 if _has_specialist else 22.0
+	var scale_t: float = clampf(float(_cycle_num - 1) / 11.0, 0.0, 1.0)
+	_max_time = lerpf(28.0, 19.0, scale_t) if _has_specialist else lerpf(20.0, 14.5, scale_t)
 	_time_left = _max_time
-	_seq_target_len = 3 if _has_specialist else 5
+	_seq_target_len = (3 if _cycle_num <= 5 else 4) if _has_specialist else (5 if _cycle_num <= 7 else 6)
 	_seq_round_len = 2
 	_seq_input_idx = 0
 	_seq_pattern.clear()
@@ -683,14 +689,15 @@ func _set_seq_buttons_disabled(dis: bool) -> void:
 # ==============================================================================
 func _setup_valves() -> void:
 	_title_lbl.text = "☢ PRESSÃO & FILTROS BIO"
-	_max_time = 30.0 if _has_specialist else 18.0
+	var scale_t: float = clampf(float(_cycle_num - 1) / 11.0, 0.0, 1.0)
+	_max_time = lerpf(26.0, 17.5, scale_t) if _has_specialist else lerpf(16.5, 12.5, scale_t)
 	_time_left = _max_time
-	_valve_safe_min = 30.0 if _has_specialist else 43.0
-	_valve_safe_max = 76.0 if _has_specialist else 61.0
-	_valve_hold_goal = 1.8 if _has_specialist else 3.2
+	_valve_safe_min = lerpf(32.0, 40.0, scale_t) if _has_specialist else lerpf(42.0, 45.0, scale_t)
+	_valve_safe_max = lerpf(72.0, 64.0, scale_t) if _has_specialist else lerpf(62.0, 58.0, scale_t)
+	_valve_hold_goal = lerpf(1.8, 2.5, scale_t) if _has_specialist else lerpf(2.8, 3.5, scale_t)
 	_valve_hold_time = 0.0
 	_valve_vals = [18.0, 86.0, 20.0]
-	var mult: float = 0.45 if _has_specialist else 1.35
+	var mult: float = lerpf(0.60, 1.08, scale_t) if _has_specialist else lerpf(1.25, 1.65, scale_t)
 	_valve_drifts = [-9.5 * mult, 10.5 * mult, -8.5 * mult]
 
 	_valve_canvas = Control.new()

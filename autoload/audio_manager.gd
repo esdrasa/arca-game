@@ -1,15 +1,18 @@
 extends Node
 
-## Sintetizador retrô procedural com sons nucleares, trilhos do carrinho, terror sobrenatural e mini-games.
+## Sintetizador retrô procedural + reprodutor de vozes abafadas e efeitos reais
+## (passos molhados, gritos/súplicas atrás do vidro, voz da criança e susto da Assombração).
 
 var _player: AudioStreamPlayer
 var _voice_player: AudioStreamPlayer
-var _child_plea_stream: AudioStream
+var _sfx_player: AudioStreamPlayer
 var _generator: AudioStreamGenerator
 var _sample_rate: float = 22050.0
 var _rng := RandomNumberGenerator.new()
 var _muted: bool = false
 var _volume_percent: float = 80.0
+
+var _streams: Dictionary = {}
 
 
 func _ready() -> void:
@@ -23,9 +26,25 @@ func _ready() -> void:
 
 	_voice_player = AudioStreamPlayer.new()
 	add_child(_voice_player)
-	if ResourceLoader.exists("res://assets/audio/child_vai_ficar_tudo_bem.wav"):
-		_child_plea_stream = load("res://assets/audio/child_vai_ficar_tudo_bem.wav") as AudioStream
+
+	_sfx_player = AudioStreamPlayer.new()
+	add_child(_sfx_player)
+
+	_load_wav("child_plea", "res://assets/audio/child_vai_ficar_tudo_bem.wav")
+	_load_wav("reject_male", "res://assets/audio/voice_reject_male.wav")
+	_load_wav("reject_female", "res://assets/audio/voice_reject_female.wav")
+	_load_wav("politician_pass", "res://assets/audio/voice_politician_pass.wav")
+	_load_wav("board_thanks", "res://assets/audio/voice_board_thanks.wav")
+	_load_wav("footsteps_wet", "res://assets/audio/sfx_footsteps_wet.wav")
+	_load_wav("roxy_scare", "res://assets/audio/sfx_roxy_scare.wav")
 	_apply_volume()
+
+
+func _load_wav(key: String, path: String) -> void:
+	if ResourceLoader.exists(path):
+		var s := load(path) as AudioStream
+		if s != null:
+			_streams[key] = s
 
 
 func set_muted(muted: bool) -> void:
@@ -53,11 +72,53 @@ func _apply_volume() -> void:
 		_player.volume_db = -80.0
 		if _voice_player != null:
 			_voice_player.volume_db = -80.0
+		if _sfx_player != null:
+			_sfx_player.volume_db = -80.0
 	else:
 		var lin: float = clampf(_volume_percent / 100.0, 0.01, 1.0)
 		_player.volume_db = linear_to_db(lin) - 6.0
 		if _voice_player != null:
 			_voice_player.volume_db = linear_to_db(lin) + 1.0
+		if _sfx_player != null:
+			_sfx_player.volume_db = linear_to_db(lin) - 2.0
+
+
+func _play_stream_on(player: AudioStreamPlayer, key: String, pitch: float = 1.0, db_boost: float = 0.0) -> void:
+	if player == null or not _streams.has(key) or _muted or _volume_percent <= 0.5:
+		return
+	player.stop()
+	player.stream = _streams[key] as AudioStream
+	player.pitch_scale = pitch
+	_apply_volume()
+	player.volume_db += db_boost
+	player.play()
+
+
+func play_child_plea() -> void:
+	_play_stream_on(_voice_player, "child_plea", 1.0, 1.5)
+
+
+func play_reject_voice(is_female: bool) -> void:
+	var key: String = "reject_female" if is_female else "reject_male"
+	var p: float = _rng.randf_range(0.93, 1.08)
+	_play_stream_on(_voice_player, key, p, 0.5)
+
+
+func play_politician_pass() -> void:
+	_play_stream_on(_voice_player, "politician_pass", _rng.randf_range(0.96, 1.04), -1.0)
+
+
+func play_board_thanks(is_female: bool) -> void:
+	var p: float = _rng.randf_range(0.96, 1.06) if is_female else _rng.randf_range(0.76, 0.84)
+	_play_stream_on(_voice_player, "board_thanks", p, -2.5)
+
+
+func play_wet_footsteps(speed_pitch: float = 1.0) -> void:
+	_play_stream_on(_sfx_player, "footsteps_wet", speed_pitch, -2.0)
+
+
+func play_roxy_scare() -> void:
+	_play_stream_on(_sfx_player, "roxy_scare", _rng.randf_range(0.94, 1.06), 3.0)
 
 
 func play_click() -> void:
@@ -107,15 +168,6 @@ func play_alert() -> void:
 
 func play_siren_pulse() -> void:
 	_play_sweep(340.0, 680.0, 0.28, 0.30)
-
-
-func play_child_plea() -> void:
-	if _voice_player == null or _child_plea_stream == null:
-		return
-	_voice_player.stop()
-	_voice_player.stream = _child_plea_stream
-	_apply_volume()
-	_voice_player.play()
 
 
 func play_threat_snarl(kind: String) -> void:

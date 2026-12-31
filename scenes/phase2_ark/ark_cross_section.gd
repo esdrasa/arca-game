@@ -95,8 +95,9 @@ func _create_room_labels() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-
-	if GameState.haunting_active and not GameState.haunting_pacified:
+	# A Assombração NÃO fica mais pairando constantemente nas salas antes do Ciclo 10!
+	# Só dá um brevíssimo vislumbre fantasmagórico raro quando ativa no pós-Ciclo 10.
+	if GameState.current_cycle >= 10 and GameState.haunting_active and not GameState.haunting_pacified:
 		if _ghost_visible_time > 0.0:
 			_ghost_visible_time -= delta
 			if _ghost_visible_time <= 0.0:
@@ -106,8 +107,8 @@ func _process(delta: float) -> void:
 			if _ghost_timer <= 0.0:
 				var keys: Array = ROOMS.keys()
 				haunted_room_id = String(keys[_rng.randi_range(0, keys.size() - 1)])
-				_ghost_visible_time = _rng.randf_range(2.0, 3.2)
-				_ghost_timer = _rng.randf_range(4.0, 7.2)
+				_ghost_visible_time = _rng.randf_range(0.55, 0.95)
+				_ghost_timer = _rng.randf_range(6.5, 11.0)
 				AudioManager.play_ghost_whisper()
 	else:
 		haunted_room_id = ""

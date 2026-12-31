@@ -1,480 +1,421 @@
 class_name EventsFactory
 extends RefCounted
 
-## Seleciona crises da Fase 2 misturando:
-## - Emergências técnicas com MINI-GAMES interativos (Among Us / Keep Talking and Nobody Explodes)
-## - Dilemas políticos e emocionais profundos (Pai & Filha, Déspota estilo Duna, Senador, etc.)
+## Motor Narrativo de 12 Ciclos da Fase 2 (nível Detroit: Become Human):
+## - Diálogos profundos em múltiplas falas estrelados pelos personagens REAIS que você embarcou!
+## - Consequências reais: perda de especialistas por doença/acidente/motim dificulta mini-games futuros!
+## - Decisões ideológicas sobre o Novo Mundo definindo 6 finais distintos em múltiplos atos.
+
+static func _who(tags: Array[String], fallback: String) -> String:
+	for t: String in tags:
+		var r := GameState.get_first_by_profession(t)
+		if r != null:
+			return r.display_name
+	return fallback
+
+
+static func _who_trait(trait_name: String, fallback: String) -> String:
+	var r := GameState.get_first_by_trait(trait_name)
+	return r.display_name if r != null else fallback
+
+
+static func _line(speaker: String, role: String, color_hex: String, text: String) -> Dictionary:
+	return {"speaker": speaker, "role": role, "color": color_hex, "text": text}
+
 
 static func get_event_for_cycle(cycle: int) -> ArkEvent:
-	# EVENTO SECRETO: Cura da Criança Doente (se tiver Criança + Médica + Doador Aleatório de Medula Compatível!)
-	if cycle >= 3 and not GameState.child_cured and not GameState.triggered_event_ids.has("secret_marrow_cure"):
-		if GameState.has_active_trait("terminal_illness") and GameState.has_profession("medic") and GameState.has_active_trait("bone_marrow_match"):
-			return _event_secret_marrow_cure()
-
-	# EVENTO RARO SOBRENATURAL: se a Assombração despertou (ex.: após uma morte na Arca!)
-	if GameState.haunting_active and not GameState.haunting_pacified and not GameState.triggered_event_ids.has("haunting_manifestation"):
-		if cycle >= 3:
-			return _event_haunting_manifestation()
-
-	# Ciclo 1: Sempre abre com emergência interativa no Reator (Mini-Game KTANE: Corte de Fios!)
-	if cycle == 1:
-		return _event_reactor_surge()
-
-	# Ciclo 2: Surto de Radiação (Mini-Game Válvulas) OU Pai & Filha OU Filtro de Água (Mini-Game Válvulas)
-	if cycle == 2:
-		if GameState.has_active_trait("contaminated") and not GameState.triggered_event_ids.has("rad_outbreak"):
-			return _event_radiation_outbreak()
-		if GameState.has_active_trait("terminal_illness") and not GameState.triggered_event_ids.has("terminal_daughter"):
-			return _event_terminal_daughter()
-		return _event_water_filter()
-
-	# Ciclo 3: Falha no Sistema Central (Mini-Game Firewall 3x3) OU Ascensão Carismática (Duna)
-	if cycle == 3:
-		if GameState.has_active_trait("future_despot") and not GameState.triggered_event_ids.has("despot_rise_1"):
-			return _event_despot_charisma()
-		return _event_cyber_lockdown()
-
-	# Ciclo 4: Sabotagem de Energia (Mini-Game Distribuidor Among Us) — sempre interativo!
-	if cycle == 4:
-		if GameState.has_active_trait("spy") and not GameState.triggered_event_ids.has("spy_sabotage"):
-			return _event_spy_sabotage()
-		return _event_power_distributor()
-
-	# Ciclo 5: Clímax político (O Trono da Arca — Duna / Senador / Firewall ou Válvulas pendente)
-	if cycle == 5:
-		if GameState.has_active_trait("future_despot") and not GameState.triggered_event_ids.has("despot_rise_2"):
-			return _event_despot_cult()
-		if not GameState.triggered_event_ids.has("cyber_lockdown"):
-			return _event_cyber_lockdown()
-		if GameState.has_active_trait("corrupt") and not GameState.triggered_event_ids.has("political_privileges"):
-			return _event_political_privileges()
-		return _event_radio_signal()
-
-	# Ciclo 6: Contagem final antes da Abertura da Arca
-	return _event_final_vote()
+	match cycle:
+		1:
+			return _event_c1_reactor_surge()
+		2:
+			return _event_c2_ration_war()
+		3:
+			return _event_c3_specialist_illness()
+		4:
+			return _event_c4_firewall_and_spy()
+		5:
+			return _event_c5_prophet_sermon()
+		6:
+			if GameState.has_active_trait("terminal_illness"):
+				return _event_c6_child_fever()
+			return _event_c6_hydroponics_collapse()
+		7:
+			return _event_c7_rotor_blackout()
+		8:
+			return _event_c8_faction_brawl()
+		9:
+			if not GameState.child_cured and GameState.has_active_trait("terminal_illness") and GameState.has_profession("medic") and GameState.has_active_trait("bone_marrow_match"):
+				return _event_c9_secret_marrow_cure()
+			return _event_c9_filter_rupture()
+		10:
+			return _event_c10_surface_echoes()
+		11:
+			return _event_c11_new_world_assembly()
+		_:
+			return _event_c12_final_breach_check()
 
 
-static func _event_reactor_surge() -> ArkEvent:
+static func _event_c1_reactor_surge() -> ArkEvent:
 	var ev := ArkEvent.new()
-	ev.id = "reactor_surge"
-	ev.title = "⚡ SOBRECARGA NO REATOR NUCLEAR"
+	ev.id = "c1_reactor_surge"
+	ev.title = "⚡ CICLO 1 — SOBRECARGA NO NÚCLEO"
 	ev.room_id = "reactor"
 	ev.is_emergency = true
-	ev.description = "As barras de controle dispararam após a onda de choque! É preciso abrir a caixa de fusíveis e cortar o fio exato seguindo o manual antes da fusão."
+	var eng := _who(["nuclear_scientist", "engineer"], "O operador de turno")
+	var art := _who(["artist"], "Um civil assustado")
+	ev.dialogue_lines = [
+		_line(eng, "REATOR NUCLEAR", "#ffd166", "\"Os tremores da superfície deslocaram as barras de grafite! A caixa de fusíveis está fritando agora!\""),
+		_line(art, "CONFINAMENTO", "#72efdd", "\"Acabamos de selar a escotilha! Se a luz cair no primeiro ano, ninguém sai vivo daqui!\""),
+		_line(eng, "REATOR NUCLEAR", "#ffd166", "\"Alguém precisa abrir o painel e cortar o fio certo pelo manual técnico — ou cortar o aquecimento dos dormitórios!\"")
+	]
+	ev.description = "As barras de controle dispararam no primeiro abalo! Abra a caixa de junção e corte o fio certo antes da sobrecarga."
 	ev.minigame_type = "wires"
 	ev.minigame_specialist_tags = ["nuclear_scientist", "engineer"]
 	ev.minigame_success = {
-		"delta_power": 14, "delta_supplies": 0, "delta_morale": 10, "delta_politics": 6, "delta_contamination": 0,
-		"outcome": "Reator estabilizado na mão! A Arca inteira respirou aliviada."
+		"delta_power": 14, "delta_supplies": 0, "delta_morale": 8, "delta_politics": 6, "delta_contamination": 0,
+		"outcome": "Reator estabilizado na mão! A equipe ganhou confiança no seu comando."
 	}
 	ev.minigame_fail = {
-		"delta_power": -28, "delta_supplies": -10, "delta_morale": -22, "delta_politics": -12, "delta_contamination": 22,
-		"kills_in_room": true,
-		"outcome": "EXPLOSÃO NO PAINEL DO REATOR! Um morador não resistiu e a radiação subiu perigosamente."
+		"delta_power": -22, "delta_supplies": -6, "delta_morale": -18, "delta_politics": -10, "delta_contamination": 16,
+		"kills_specialist_tags": ["engineer", "nuclear_scientist"],
+		"outcome": "ARCO ELÉTRICO NO PAINEL! O especialista no reator foi vitimado — sem ele, os próximos reparos serão brutais!"
 	}
 	ev.options = [
 		{
-			"label": "Cortar energia dos dormitórios sem mexer no painel (-14 Moral)",
+			"label": "Desligar aquecimento dos dormitórios sem abrir o painel (-14 Moral, -6 Polít.)",
 			"required_professions": [],
 			"delta_power": -4, "delta_supplies": -4, "delta_morale": -14, "delta_politics": -6, "delta_contamination": 0,
-			"auth_delta": 1, "demo_delta": 0, "despot_delta": 1, "exposes_spy": false,
-			"outcome": "Você evitou abrir o reator, mas deixou os moradores no escuro e congelando."
+			"auth_delta": 1, "demo_delta": 0, "despot_delta": 1,
+			"outcome": "Você poupou o reator, mas o frio intenso deixou o abrigo amargurado logo no Ciclo 1."
 		}
 	]
 	return ev
 
 
-static func _event_cyber_lockdown() -> ArkEvent:
+static func _event_c2_ration_war() -> ArkEvent:
 	var ev := ArkEvent.new()
-	ev.id = "cyber_lockdown"
-	ev.title = "💻 BLOQUEIO DO FIREWALL CENTRAL"
-	ev.room_id = "lab"
-	ev.is_emergency = true
-	ev.description = "O computador central travou em protocolo militar antigo, trancando sensores e registros. Resolva a sequência luminosa 3×3 para recuperar o controle!"
-	ev.minigame_type = "reactor_seq"
-	ev.minigame_specialist_tags = ["computer_scientist"]
-	ev.minigame_success = {
-		"delta_power": 10, "delta_supplies": 8, "delta_morale": 8, "delta_politics": 12, "delta_contamination": -4,
-		"exposes_spy": true,
-		"outcome": "Firewall destravado com sucesso! Os logs de segurança foram auditados."
-	}
-	ev.minigame_fail = {
-		"delta_power": -16, "delta_supplies": -10, "delta_morale": -8, "delta_politics": -8, "delta_contamination": 0,
-		"outcome": "Falha na autenticação! O sistema reiniciou à força queimando parte dos suprimentos."
-	}
+	ev.id = "c2_ration_war"
+	ev.title = "🍽 CICLO 2 — A GUERRA DAS RAÇÕES"
+	ev.room_id = "cafeteria"
+	ev.is_emergency = false
+	var pol := _who(["politician"], "Um líder de facção")
+	var bio := _who(["biologist", "medic"], "Um técnico exausto")
+	ev.dialogue_lines = [
+		_line(pol, "REFEITÓRIO", "#ffd166", "\"Olhe esse estoque, comandante. Não dura 12 ciclos com porções iguais. Quem sustenta o reator e o comando merece o dobro!\""),
+		_line(bio, "ESTUFA / SAÚDE", "#7ae582", "\"Se criarmos castas de comida aqui dentro, vai ter sangue no corredor antes do Ciclo 5! Podemos racionar igualmente e esticar o cultivo.\""),
+		_line(pol, "REFEITÓRIO", "#ffd166", "\"Igualdade bonita não impede desmaio na turbina. Escolha que tipo de sociedade você está comandando aqui embaixo!\"")
+	]
+	ev.description = "O estoque caiu mais rápido do que o previsto. Como você define a distribuição de alimentos na Arca #04?"
 	ev.options = [
 		{
-			"label": "Forçar reinício bruto do servidor (-14 Energia, -8 Suprim.)",
-			"required_professions": [],
-			"delta_power": -14, "delta_supplies": -8, "delta_morale": -6, "delta_politics": -4, "delta_contamination": 0,
-			"auth_delta": 0, "demo_delta": 0, "despot_delta": 0, "exposes_spy": false,
-			"outcome": "As válvulas voltaram, mas parte do controle automatizado queimou."
-		}
-	]
-	return ev
-
-
-static func _event_spy_sabotage() -> ArkEvent:
-	var ev := ArkEvent.new()
-	ev.id = "spy_sabotage"
-	ev.title = "⚙ SABOTAGEM NO DISTRIBUIDOR!"
-	ev.room_id = "reactor"
-	ev.is_emergency = true
-	var spy := GameState.get_first_by_trait("spy")
-	var hint: String = "Alguém desregulou os 3 rotores de energia durante a madrugada!"
-	if spy:
-		hint = "%s foi visto saindo do painel de energia antes das luzes apagarem!" % spy.display_name
-	ev.description = "Há um infiltrado sabotando a Arca! %s Sincronize os 3 rotores antes do apagão total." % hint
-	ev.minigame_type = "distributor"
-	ev.minigame_specialist_tags = ["engineer", "computer_scientist"]
-	ev.minigame_success = {
-		"delta_power": 12, "delta_supplies": 0, "delta_morale": 8, "delta_politics": 14, "delta_contamination": 0,
-		"exposes_spy": true,
-		"outcome": "Distribuidor sincronizado a tempo e o sabotador foi desmascarado diante da Arca!"
-	}
-	ev.minigame_fail = {
-		"delta_power": -26, "delta_supplies": -12, "delta_morale": -20, "delta_politics": -18, "delta_contamination": 0,
-		"kills_in_room": true,
-		"outcome": "APAGÃO TOTAL NO SETOR! O sabotador eliminou uma testemunha no escuro e escapou!"
-	}
-	ev.options = [
+			"label": "[Biólogo] Expandir cultivo hidropônico de emergência (+16 Suprim., -6 Energia)",
+			"required_professions": ["biologist"],
+			"delta_power": -6, "delta_supplies": 16, "delta_morale": 8, "delta_politics": 8, "delta_contamination": 0,
+			"auth_delta": 0, "demo_delta": 2, "despot_delta": -1,
+			"outcome": "A estufa dobrou a colheita de algas e raízes — esperança real sem privilégios!"
+		},
 		{
-			"label": "Decretar Lei Marcial e trancar os setores sem calibrar (-15 Moral)",
+			"label": "Racionamento estritamente igualitário para todos (-6 Suprim., +10 Moral, +8 Polít.)",
 			"required_professions": [],
-			"delta_power": -10, "delta_supplies": 0, "delta_morale": -15, "delta_politics": 10, "delta_contamination": 0,
-			"auth_delta": 3, "demo_delta": 0, "despot_delta": 2, "exposes_spy": true,
-			"outcome": "O sabotador foi capturado à força, mas todos agora vivem sob medo constante."
-		}
-	]
-	return ev
-
-
-static func _event_power_distributor() -> ArkEvent:
-	var ev := ArkEvent.new()
-	ev.id = "power_distributor"
-	ev.title = "⚙ DESSINCRONIA NOS ROTORES"
-	ev.room_id = "reactor"
-	ev.is_emergency = true
-	ev.description = "Os geradores auxiliares saíram de fase e ameaçam derrubar o suporte de vida. Trave os 3 rotores na zona verde!"
-	ev.minigame_type = "distributor"
-	ev.minigame_specialist_tags = ["engineer", "nuclear_scientist"]
-	ev.minigame_success = {
-		"delta_power": 14, "delta_supplies": 4, "delta_morale": 8, "delta_politics": 6, "delta_contamination": 0,
-		"outcome": "Rotores perfeitamente sincronizados! A rede elétrica voltou a 100%."
-	}
-	ev.minigame_fail = {
-		"delta_power": -18, "delta_supplies": -6, "delta_morale": -10, "delta_politics": -4, "delta_contamination": 0,
-		"outcome": "Oscilação queimou fusíveis reservas e derrubou o moral do bunker."
-	}
-	ev.options = [
+			"delta_power": 0, "delta_supplies": -6, "delta_morale": 10, "delta_politics": 8, "delta_contamination": 0,
+			"auth_delta": 0, "demo_delta": 2, "despot_delta": -1,
+			"outcome": "Todos apertaram o cinto juntos. A fome incomoda, mas o respeito mútuo cresceu."
+		},
 		{
-			"label": "Queimar reservas de emergência para compensar (-14 Suprim.)",
+			"label": "Criar casta técnica: ração dobrada para especialistas (+10 Energia, +8 Suprim., -16 Moral)",
 			"required_professions": [],
-			"delta_power": 2, "delta_supplies": -14, "delta_morale": -4, "delta_politics": 0, "delta_contamination": 0,
-			"auth_delta": 0, "demo_delta": 0, "despot_delta": 0, "exposes_spy": false,
-			"outcome": "O gerador a diesel segurou a carga, consumindo preciosas reservas."
+			"delta_power": 10, "delta_supplies": 8, "delta_morale": -16, "delta_politics": -10, "delta_contamination": 0,
+			"auth_delta": 2, "demo_delta": 0, "despot_delta": 2,
+			"outcome": "A eficiência subiu, mas metade do refeitório já olha para o comando com ódio contido."
 		}
 	]
 	return ev
 
 
-static func _event_radiation_outbreak() -> ArkEvent:
+static func _event_c3_specialist_illness() -> ArkEvent:
 	var ev := ArkEvent.new()
-	ev.id = "rad_outbreak"
-	ev.title = "☢ SURTO DE RADIAÇÃO NA ENFERMARIA"
+	ev.id = "c3_specialist_illness"
+	ev.title = "☣ CICLO 3 — FEBRE DOS DUTOS (RISCO DE PERDA!)"
 	ev.room_id = "medbay"
 	ev.is_emergency = true
-	var sick := GameState.get_first_by_trait("contaminated")
-	var name_str: String = sick.display_name if sick else "Um morador"
-	ev.description = "%s trouxe radiação para a Arca! Equilibre manualmente as 3 válvulas de pressão e filtragem para descontaminar o ar." % name_str
+	var target_spec := _who(["engineer", "nuclear_scientist", "biologist"], "Um dos técnicos")
+	var med := _who(["medic"], "Os moradores na enfermaria")
+	var rad_note: String = "A radiação interna acelerou a infecção!" if GameState.internal_contamination >= 15 else "Mofo tóxico e gás escaparam pela ventilação antiga!"
+	ev.dialogue_lines = [
+		_line(med, "ENFERMARIA", "#ff6b6b", "\"%s desmaiou tossindo sangue perto das turbinas! %s\"" % [target_spec, rad_note]),
+		_line(target_spec, "PACIENTE CRÍTICO", "#ffd166", "\"*tosse forte* ...Se eu morrer aqui, quem vai operar o reator nos próximos anos? Estabiliza os filtros... agora!\""),
+		_line(med, "ENFERMARIA", "#ff6b6b", "\"Se as válvulas de purificação falharem ou não gastarmos nossos antibióticos, vamos perder %s hoje!\"" % target_spec)
+	]
+	ev.description = "Doença grave atingiu %s! Estabilize as 3 válvulas de filtragem para salvar o especialista — perdê-lo deixará os mini-games futuros no modo DIFÍCIL!" % target_spec
 	ev.minigame_type = "valves"
 	ev.minigame_specialist_tags = ["medic", "biologist"]
 	ev.minigame_success = {
-		"delta_power": -4, "delta_supplies": -4, "delta_morale": 8, "delta_politics": 6, "delta_contamination": -18,
-		"outcome": "Filtragem estabilizada! O foco de contaminação foi controlado com precisão."
+		"delta_power": -4, "delta_supplies": -6, "delta_morale": 10, "delta_politics": 6, "delta_contamination": -14,
+		"outcome": "Ar purificado a tempo! %s sobreviveu e voltou ao posto!" % target_spec
 	}
 	ev.minigame_fail = {
-		"delta_power": -12, "delta_supplies": -14, "delta_morale": -22, "delta_politics": -12, "delta_contamination": 34,
-		"kills_in_room": true,
-		"outcome": "COLAPSO NAS VÁLVULAS! A nuvem radioativa vitimou um morador na enfermaria!"
+		"delta_power": -6, "delta_supplies": -8, "delta_morale": -20, "delta_politics": -10, "delta_contamination": 18,
+		"kills_specialist_tags": ["engineer", "nuclear_scientist", "biologist"],
+		"outcome": "TRAGÉDIA NA ENFERMARIA: os filtros falharam e %s morreu pela infecção! A Arca perdeu um especialista vital!" % target_spec
 	}
 	ev.options = [
 		{
-			"label": "Lacrar a Enfermaria em quarentena forçada (-16 Moral)",
+			"label": "[Médico] Queimar reserva pesada de antibióticos para salvá-lo sem risco (-18 Suprim.)",
+			"required_professions": ["medic"],
+			"delta_power": 0, "delta_supplies": -18, "delta_morale": 8, "delta_politics": 6, "delta_contamination": -8,
+			"auth_delta": 0, "demo_delta": 1, "despot_delta": 0,
+			"outcome": "Os estoques médicos despencaram, mas o especialista foi salvo."
+		},
+		{
+			"label": "Isolar o paciente em quarentena seca para poupar suprimentos (ÓBITO DO ESPECIALISTA!)",
 			"required_professions": [],
-			"delta_power": -4, "delta_supplies": -5, "delta_morale": -16, "delta_politics": -8, "delta_contamination": 4,
-			"auth_delta": 2, "demo_delta": 0, "despot_delta": 1, "exposes_spy": false,
-			"outcome": "O pânico tomou conta dos corredores, mas o surto foi parcialmente contido."
+			"delta_power": 0, "delta_supplies": 4, "delta_morale": -22, "delta_politics": -12, "delta_contamination": -4,
+			"auth_delta": 2, "demo_delta": 0, "despot_delta": 1,
+			"kills_specialist_tags": ["engineer", "nuclear_scientist", "biologist"],
+			"outcome": "Decisão fria: você salvou os remédios, mas deixou %s morrer isolado atrás do vidro." % target_spec
 		}
 	]
 	return ev
 
 
-static func _event_water_filter() -> ArkEvent:
+static func _event_c4_firewall_and_spy() -> ArkEvent:
 	var ev := ArkEvent.new()
-	ev.id = "water_filter"
-	ev.title = "☢ ESTUFA HIDROPÔNICA & FILTROS"
+	ev.id = "c4_firewall_spy"
+	ev.title = "💻 CICLO 4 — CAÇA AO INFILTRADO NO FIREWALL"
+	ev.room_id = "lab"
+	ev.is_emergency = true
+	var cs := _who(["computer_scientist"], "O terminal de auditoria")
+	var spy := GameState.get_first_by_trait("spy")
+	var suspect_txt: String = "Os logs apontam acesso não autorizado à meia-noite perto de %s!" % spy.display_name if spy != null else "Alguém tentou alterar as senhas do suporte de vida durante a madrugada!"
+	ev.dialogue_lines = [
+		_line(cs, "LABORATÓRIO", "#72efdd", "\"Comandante! O firewall central travou em alerta vermelho! %s\"" % suspect_txt),
+		_line(_who(["politician", "citizen"], "Morador nervoso"), "CORREDOR", "#ff8a8a", "\"Tem traidor dentro da Arca! Tranca logo os suspeitos na câmara externa antes que matem todos nós!\""),
+		_line(cs, "LABORATÓRIO", "#72efdd", "\"Se eu destravar o teclado 3×3 de auditoria, teremos prova real. Sem prova, você pode condenar um inocente!\"")
+	]
+	ev.description = "Audite o Firewall 3×3 para recuperar o sistema e desmascarar sabotadores — ou recorra a um expurgo às cegas."
+	ev.minigame_type = "reactor_seq"
+	ev.minigame_specialist_tags = ["computer_scientist"]
+	ev.minigame_success = {
+		"delta_power": 8, "delta_supplies": 6, "delta_morale": 10, "delta_politics": 14, "delta_contamination": 0,
+		"exposes_spy": true,
+		"outcome": "Logs auditados com precisão! Qualquer sabotador oculto foi desmascarado e contido sem sangue inocente."
+	}
+	ev.minigame_fail = {
+		"delta_power": -18, "delta_supplies": -10, "delta_morale": -14, "delta_politics": -12, "delta_contamination": 0,
+		"outcome": "Falha no código! O sistema reiniciou queimando circuitos e o sabotador apagou seus rastros."
+	}
+	ev.options = [
+		{
+			"label": "Fazer expurgo imediato e banir o principal suspeito para a câmara (-14 Moral, ÓBITO!)",
+			"required_professions": [],
+			"delta_power": 0, "delta_supplies": 6, "delta_morale": -14, "delta_politics": 6, "delta_contamination": 0,
+			"auth_delta": 3, "demo_delta": 0, "despot_delta": 2, "exposes_spy": true,
+			"kills_in_room": true,
+			"outcome": "Você impôs o terror para calar a paranóia. Alguém foi sacrificado na escotilha externa."
+		}
+	]
+	return ev
+
+
+static func _event_c5_prophet_sermon() -> ArkEvent:
+	var ev := ArkEvent.new()
+	ev.id = "c5_prophet_sermon"
+	ev.title = "✦ CICLO 5 — O DISCURSO DO NOVO MUNDO"
+	ev.room_id = "cafeteria"
+	ev.is_emergency = false
+	var leader := _who_trait("future_despot", _who(["politician", "nuclear_scientist"], "Um tecnocrata influente"))
+	var artist := _who(["artist", "medic"], "Uma voz dissidente")
+	ev.dialogue_lines = [
+		_line(leader, "ASSEMBLEIA", "#ffb703", "\"Pensem bem por que estamos trancados debaixo da terra! Porque governos fracos, partidos e multidões brigaram até apertar os botões!\""),
+		_line(artist, "ASSEMBLEIA", "#72efdd", "\"Cuidado com esse discurso, %s! Foi gente que se achava acima de todos que lançou aquelas ogivas não coordenadas!\"" % leader),
+		_line(leader, "ASSEMBLEIA", "#ffb703", "\"Não falo de guerra — falo de PAZ ETERNA pela técnica e obediência. Um mundo sem guerras, sem caos... mesmo que custe a ilusão de liberdade.\""),
+		_line(artist, "ASSEMBLEIA", "#72efdd", "\"Comandante, todos estão olhando para você. Vai apoiar essa cruzada ou defender um conselho livre?\"")
+	]
+	ev.description = "A visão de futuro divide a Arca em dois blocos irreconciliáveis. Seu posicionamento molda o destino político do Novo Mundo."
+	ev.options = [
+		{
+			"label": "Apoiar a visão de ordem absoluta: \"Paz exige comando único e firme!\" (+14 Polít., +10 Moral, +3 Déspota)",
+			"required_professions": [],
+			"delta_power": 6, "delta_supplies": 6, "delta_morale": 10, "delta_politics": 14, "delta_contamination": 0,
+			"auth_delta": 3, "demo_delta": 0, "despot_delta": 3,
+			"outcome": "A multidão aplaudiu a promessa de segurança. O culto à ordem absoluta começou a tomar a Arca."
+		},
+		{
+			"label": "[Artista / Cientista Comp.] Rebater em debate aberto e fundar o Conselho Livre (+12 Moral, +10 Polít.)",
+			"required_professions": ["artist", "computer_scientist"],
+			"delta_power": 0, "delta_supplies": 0, "delta_morale": 12, "delta_politics": 10, "delta_contamination": 0,
+			"auth_delta": 0, "demo_delta": 3, "despot_delta": -2,
+			"outcome": "O debate desmontou a retórica autoritária com argumentos e humanidade. A liberdade ganhou fôlego."
+		},
+		{
+			"label": "Proibir discursos políticos e focar apenas na sobrevivência técnica (-6 Moral, +4 Energia)",
+			"required_professions": [],
+			"delta_power": 4, "delta_supplies": 4, "delta_morale": -6, "delta_politics": -4, "delta_contamination": 0,
+			"auth_delta": 1, "demo_delta": 1, "despot_delta": 0,
+			"outcome": "Você silenciou os dois lados, mas a tensão continuou fermentando nos corredores."
+		}
+	]
+	return ev
+
+
+static func _event_c6_child_fever() -> ArkEvent:
+	var ev := ArkEvent.new()
+	ev.id = "c6_child_fever"
+	ev.title = "♥ CICLO 6 — A FEBRE DA CRIANÇA"
+	ev.room_id = "medbay"
+	ev.is_emergency = false
+	var fam := _who_trait("terminal_illness", "Marcos & Sofia")
+	var med := _who(["medic"], "Os moradores na enfermaria")
+	ev.dialogue_lines = [
+		_line(fam, "ENFERMARIA", "#ffd6c2", "\"Comandante... a febre voltou mais alta. Ela me perguntou se o sol ainda existe lá em cima...\""),
+		_line(med, "ENFERMARIA", "#7ae582", "\"Precisamos gastar nossas ampolas raras e energia do aquecedor para estabilizá-la. O conselho reclama que estamos desperdiçando recursos.\""),
+		_line(fam, "ENFERMARIA", "#ffd6c2", "\"Eu dou minha ração da semana inteira! Só não deixe minha filha sofrer no escuro!\"")
+	]
+	ev.description = "A doença da criança entrou em fase crítica. Cuidar dela custa caro — mas pode abrir um milagre mais adiante."
+	ev.options = [
+		{
+			"label": "[Médico] Investir tratamento paliativo intensivo (-14 Suprim., -6 Energia, +20 Moral)",
+			"required_professions": ["medic"],
+			"delta_power": -6, "delta_supplies": -14, "delta_morale": 20, "delta_politics": 10, "delta_contamination": 0,
+			"auth_delta": 0, "demo_delta": 2, "despot_delta": 0, "comforts_daughter": true,
+			"outcome": "A febre cedeu! E nos exames feitos durante o cuidado, a médica notou uma pista genética incomum..."
+		},
+		{
+			"label": "[Artista] Organizar vigília musical e compartilhar cobertores (-6 Suprim., +16 Moral)",
+			"required_professions": ["artist"],
+			"delta_power": -2, "delta_supplies": -6, "delta_morale": 16, "delta_politics": 8, "delta_contamination": 0,
+			"auth_delta": 0, "demo_delta": 2, "despot_delta": 0, "comforts_daughter": true,
+			"outcome": "A melodia acalmou a criança e lembrou a todos por que ainda vale a pena sobreviver."
+		},
+		{
+			"label": "Cortar gastos médicos: guardar estoques apenas para adultos produtivos (+8 Suprim., -22 Moral)",
+			"required_professions": [],
+			"delta_power": 4, "delta_supplies": 8, "delta_morale": -22, "delta_politics": -10, "delta_contamination": 0,
+			"auth_delta": 2, "demo_delta": 0, "despot_delta": 2, "comforts_daughter": false,
+			"outcome": "O pragmatismo frio poupou suprimentos, mas quebrou o coração da Arca inteira."
+		}
+	]
+	return ev
+
+
+static func _event_c6_hydroponics_collapse() -> ArkEvent:
+	var ev := ArkEvent.new()
+	ev.id = "c6_hydro_collapse"
+	ev.title = "☢ CICLO 6 — COLAPSO NA ESTUFA HIDROPÔNICA"
 	ev.room_id = "hydroponics"
 	ev.is_emergency = true
-	ev.description = "As membranas de purificação atingiram pressão crítica! Estabilize as 3 válvulas na zona verde para purificar o sistema."
+	var bio := _who(["biologist", "medic"], "O responsável pela estufa")
+	ev.dialogue_lines = [
+		_line(bio, "ESTUFA HIDROPÔNICA", "#7ae582", "\"As bombas de nutrientes travaram em alta pressão! Metade da nossa colheita do ano vai apodrecer em minutos!\""),
+		_line(bio, "ESTUFA HIDROPÔNICA", "#7ae582", "\"Sem comida fresca para os próximos 6 ciclos, vamos morrer de inanição antes de a radiação baixar!\"")
+	]
+	ev.description = "Equilibre as 3 válvulas da estufa hidropônica antes que os tanques estourem!"
 	ev.minigame_type = "valves"
-	ev.minigame_specialist_tags = ["biologist", "medic", "nuclear_scientist"]
+	ev.minigame_specialist_tags = ["biologist", "engineer"]
 	ev.minigame_success = {
-		"delta_power": -2, "delta_supplies": 14, "delta_morale": 10, "delta_politics": 6, "delta_contamination": -10,
-		"outcome": "Purificação concluída! Água limpa e suprimentos preservados."
+		"delta_power": -4, "delta_supplies": 18, "delta_morale": 10, "delta_politics": 6, "delta_contamination": -6,
+		"outcome": "Estufa salva! Colheita abundante garantiu alimento para a segunda metade do confinamento."
 	}
 	ev.minigame_fail = {
-		"delta_power": -8, "delta_supplies": -12, "delta_morale": -10, "delta_politics": -6, "delta_contamination": 14,
-		"outcome": "O filtro rompeu parcialmente, reduzindo o estoque de água potável."
+		"delta_power": -6, "delta_supplies": -20, "delta_morale": -16, "delta_politics": -8, "delta_contamination": 10,
+		"outcome": "Os tanques romperam! Uma onda de fome imediata abalou a Arca."
 	}
 	ev.options = [
 		{
-			"label": "Racionar água pela metade sem mexer nas válvulas (-14 Moral)",
+			"label": "Cortar água da estufa e abrir latas de reserva (-10 Suprim., -12 Moral)",
 			"required_professions": [],
-			"delta_power": 0, "delta_supplies": 4, "delta_morale": -14, "delta_politics": -8, "delta_contamination": 0,
-			"auth_delta": 1, "demo_delta": 0, "despot_delta": 0, "exposes_spy": false,
-			"outcome": "A sede aumentou a tensão, mas ninguém adoeceu."
+			"delta_power": 0, "delta_supplies": -10, "delta_morale": -12, "delta_politics": -6, "delta_contamination": 0,
+			"auth_delta": 1, "demo_delta": 0, "despot_delta": 0,
+			"outcome": "A estufa secou parcialmente e o racionamento apertou ainda mais."
 		}
 	]
 	return ev
 
 
-static func _event_terminal_daughter() -> ArkEvent:
+static func _event_c7_rotor_blackout() -> ArkEvent:
 	var ev := ArkEvent.new()
-	ev.id = "terminal_daughter"
-	ev.title = "A ÚLTIMA NOITE DE SOFIA"
-	ev.room_id = "medbay"
-	ev.is_emergency = false
-	ev.description = "A febre da pequena Sofia piorou na Enfermaria. Marcos segura a mão da filha em silêncio e olha para você. Os outros moradores se reúnem na porta, abalados."
-	ev.options = [
-		{
-			"label": "[Médico] Usar sedativos raros e cuidados paliativos completos",
-			"required_professions": ["medic"],
-			"delta_power": 0, "delta_supplies": -10, "delta_morale": 22, "delta_politics": 10, "delta_contamination": 0,
-			"auth_delta": 0, "demo_delta": 2, "despot_delta": 0, "exposes_spy": false, "comforts_daughter": true,
-			"outcome": "Sofia sorriu sem dor ouvindo histórias antes de adormecer em paz. Toda a Arca reencontrou sua humanidade."
-		},
-		{
-			"label": "[Artista] Fazer uma vigília musical para aliviar o medo dela",
-			"required_professions": ["artist"],
-			"delta_power": 0, "delta_supplies": -4, "delta_morale": 18, "delta_politics": 8, "delta_contamination": 0,
-			"auth_delta": 0, "demo_delta": 1, "despot_delta": 0, "exposes_spy": false, "comforts_daughter": true,
-			"outcome": "A melodia suave encheu a enfermaria. Mesmo no fim do mundo, vocês não se tornaram monstros."
-		},
-		{
-			"label": "Racionar os remédios: guardar tudo para quem pode trabalhar",
-			"required_professions": [],
-			"delta_power": 0, "delta_supplies": 6, "delta_morale": -22, "delta_politics": -10, "delta_contamination": 0,
-			"auth_delta": 2, "demo_delta": 0, "despot_delta": 1, "exposes_spy": false, "comforts_daughter": false,
-			"outcome": "Os estoques foram poupados, mas o choro de Marcos ecoou pelos corredores de metal por dias."
-		}
-	]
-	return ev
-
-
-static func _event_despot_charisma() -> ArkEvent:
-	var ev := ArkEvent.new()
-	ev.id = "despot_rise_1"
-	ev.title = "A VOZ DO PROFETA"
-	ev.room_id = "cafeteria"
-	ev.is_emergency = false
-	ev.description = "Daniel Valen fez um discurso eletrizante no refeitório. Os moradores o chamam de 'O Guia'. Ele se oferece para organizar a disciplina interna em seu nome."
-	ev.options = [
-		{
-			"label": "Aceitar a ajuda de Daniel — precisamos de união agora!",
-			"required_professions": [],
-			"delta_power": 0, "delta_supplies": 4, "delta_morale": 18, "delta_politics": 14, "delta_contamination": 0,
-			"auth_delta": 1, "demo_delta": 0, "despot_delta": 3, "exposes_spy": false,
-			"outcome": "A moral disparou instantaneamente — mas agora os moradores olham para Daniel antes de olhar para você."
-		},
-		{
-			"label": "[Cientista Comp./Artista] Expor a retórica manipuladora em debate aberto",
-			"required_professions": ["computer_scientist", "artist"],
-			"delta_power": 0, "delta_supplies": 0, "delta_morale": 6, "delta_politics": 8, "delta_contamination": 0,
-			"auth_delta": 0, "demo_delta": 2, "despot_delta": -2, "exposes_spy": false,
-			"outcome": "O debate quebrou o transe coletivo. Daniel sorriu friamente e recuou... por enquanto."
-		},
-		{
-			"label": "Limitar suas reuniões e reforçar o conselho igualitário",
-			"required_professions": [],
-			"delta_power": 0, "delta_supplies": 0, "delta_morale": -8, "delta_politics": -4, "delta_contamination": 0,
-			"auth_delta": 0, "demo_delta": 2, "despot_delta": -1, "exposes_spy": false,
-			"outcome": "Seus seguidores protestaram, mas você manteve o controle civil da Arca."
-		}
-	]
-	return ev
-
-
-static func _event_despot_cult() -> ArkEvent:
-	var ev := ArkEvent.new()
-	ev.id = "despot_rise_2"
-	ev.title = "O TRONO DA ARCA (DUNA)"
-	ev.room_id = "cafeteria"
+	ev.id = "c7_rotor_blackout"
+	ev.title = "⚙ CICLO 7 — SABOTAGEM E APAGÃO NOS ROTORES"
+	ev.room_id = "reactor"
 	ev.is_emergency = true
-	ev.description = "A máscara caiu: Daniel Valen reuniu fiéis leais e proclama que só uma liderança absoluta purificará o Novo Mundo. Ele exige o comando da escotilha."
-	ev.options = [
-		{
-			"label": "Ajoelhar-se e governar sob o novo Império de Daniel",
-			"required_professions": [],
-			"delta_power": 6, "delta_supplies": 6, "delta_morale": 4, "delta_politics": 16, "delta_contamination": 0,
-			"auth_delta": 3, "demo_delta": 0, "despot_delta": 4, "exposes_spy": false,
-			"outcome": "A ordem é absoluta. O carisma virou tirania messiânica — a Arca agora marcha sob um único nome."
-		},
-		{
-			"label": "[Cientista Comp.] Bloquear acessos eletrônicos do culto e isolar Daniel",
-			"required_professions": ["computer_scientist"],
-			"delta_power": -6, "delta_supplies": 0, "delta_morale": -4, "delta_politics": 12, "delta_contamination": 0,
-			"auth_delta": 0, "demo_delta": 2, "despot_delta": -4, "exposes_spy": false,
-			"outcome": "Os códigos de bloqueio frustraram o golpe sem derramamento de sangue. O mito do profeta rachou."
-		},
-		{
-			"label": "Confrontar Daniel na frente de todos pelo futuro livre da Arca",
-			"required_professions": [],
-			"delta_power": 0, "delta_supplies": -6, "delta_morale": -12, "delta_politics": -10, "delta_contamination": 0,
-			"auth_delta": 0, "demo_delta": 3, "despot_delta": -3, "exposes_spy": false,
-			"outcome": "O confronto dividiu a Arca ao meio, mas impediu que o culto tomasse o controle total."
-		}
+	var spy := GameState.get_first_by_trait("spy")
+	var eng := _who(["engineer", "nuclear_scientist"], "A sala de máquinas")
+	var cause_line: String = "\"%s foi visto mexendo nos disjuntores antes das luzes apagarem!\"" % spy.display_name if (spy != null and not spy.exposed) else "\"As turbinas de seis anos entraram em dessincronia crítica — tudo vai apagar em segundos!\""
+	ev.dialogue_lines = [
+		_line(eng, "REATOR NUCLEAR", "#ff6b6b", cause_line),
+		_line(_who(["artist", "citizen"], "Moradores no escuro"), "CORREDORES", "#ffd166", "\"O oxigênio parou de circular! Não consigo enxergar nada! Liga os geradores logo!\""),
+		_line(eng, "REATOR NUCLEAR", "#ff6b6b", "\"Calibre os 3 osciloscópios agora — se errar, alguém não aguenta o colapso no escuro!\"")
 	]
-	return ev
-
-
-static func _event_political_privileges() -> ArkEvent:
-	var ev := ArkEvent.new()
-	ev.id = "political_privileges"
-	ev.title = "COBRANÇA POLÍTICA"
-	ev.room_id = "cafeteria"
-	ev.is_emergency = false
-	ev.description = "O político influente exige porções maiores e quartos exclusivos, alegando que garantiu suprimentos extras na entrada."
-	ev.options = [
-		{
-			"label": "Recusar privilégios: na Arca todos são iguais",
-			"required_professions": [],
-			"delta_power": 0, "delta_supplies": 0, "delta_morale": 14, "delta_politics": -8, "delta_contamination": 0,
-			"auth_delta": 0, "demo_delta": 2, "despot_delta": 0, "exposes_spy": false,
-			"outcome": "Os moradores aplaudiram sua firmeza, mas a elite prometeu retaliação."
-		},
-		{
-			"label": "Ceder em segredo para manter apoio político",
-			"required_professions": [],
-			"delta_power": 0, "delta_supplies": -10, "delta_morale": -14, "delta_politics": 12, "delta_contamination": 0,
-			"auth_delta": 2, "demo_delta": 0, "despot_delta": 1, "exposes_spy": false,
-			"outcome": "Os boatos vazaram rápido. A elite está satisfeita, mas o refeitório ferve."
-		}
-	]
-	return ev
-
-
-static func _event_radio_signal() -> ArkEvent:
-	var ev := ArkEvent.new()
-	ev.id = "radio_signal"
-	ev.title = "SINAL DE OUTRA ARCA"
-	ev.room_id = "command"
-	ev.is_emergency = false
-	ev.description = "O receptor captou outra Arca compacta pedindo coordenadas e troca de remédios quando as rampas abrirem."
-	ev.options = [
-		{
-			"label": "[Cientista da Computação] Decodificar sinal com canal criptografado",
-			"required_professions": ["computer_scientist"],
-			"delta_power": -2, "delta_supplies": 6, "delta_morale": 16, "delta_politics": 10, "delta_contamination": 0,
-			"auth_delta": 0, "demo_delta": 2, "despot_delta": 0, "exposes_spy": false,
-			"outcome": "Vocês estabeleceram uma aliança segura com outra Arca sem expor vulnerabilidades!"
-		},
-		{
-			"label": "Responder em canal aberto e propor aliança",
-			"required_professions": [],
-			"delta_power": -6, "delta_supplies": 0, "delta_morale": 12, "delta_politics": 6, "delta_contamination": 0,
-			"auth_delta": 0, "demo_delta": 2, "despot_delta": 0, "exposes_spy": false,
-			"outcome": "Saber que não estão sozinhos acendeu uma chama nova na Arca."
-		},
-		{
-			"label": "Manter silêncio de rádio por segurança estratégica",
-			"required_professions": [],
-			"delta_power": 4, "delta_supplies": 4, "delta_morale": -8, "delta_politics": 6, "delta_contamination": 0,
-			"auth_delta": 1, "demo_delta": 0, "despot_delta": 1, "exposes_spy": false,
-			"outcome": "Nenhuma localização vazou. Prudência fria — ou paranoia."
-		}
-	]
-	return ev
-
-
-static func _event_final_vote() -> ArkEvent:
-	var ev := ArkEvent.new()
-	ev.id = "final_vote"
-	ev.title = "CONTAGEM PARA A ABERTURA"
-	ev.room_id = "command"
-	ev.is_emergency = false
-	ev.description = "Os sensores externos confirmam a queda da radiação! A rampa hidráulica da Arca está pronta para descer."
-	ev.options = [
-		{
-			"label": "[Médico / Física Nuclear] Checagem completa antes de abrir",
-			"required_professions": ["nuclear_scientist", "medic", "biologist"],
-			"delta_power": -4, "delta_supplies": -4, "delta_morale": 14, "delta_politics": 10, "delta_contamination": -10,
-			"auth_delta": 0, "demo_delta": 1, "despot_delta": 0, "exposes_spy": false,
-			"outcome": "Trajes testados, vacinas prontas. A abertura será segura."
-		},
-		{
-			"label": "Sair em formação armada sob comando central",
-			"required_professions": [],
-			"delta_power": 0, "delta_supplies": -4, "delta_morale": -4, "delta_politics": 10, "delta_contamination": 0,
-			"auth_delta": 2, "demo_delta": 0, "despot_delta": 1, "exposes_spy": false,
-			"outcome": "A escotilha se abre com disciplina férrea."
-		},
-		{
-			"label": "Abrir as portas celebrando uma nova comunidade",
-			"required_professions": [],
-			"delta_power": 0, "delta_supplies": -6, "delta_morale": 16, "delta_politics": 6, "delta_contamination": 0,
-			"auth_delta": 0, "demo_delta": 2, "despot_delta": 0, "exposes_spy": false,
-			"outcome": "A luz do amanhecer invade o concreto da Arca pela primeira vez em anos."
-		}
-	]
-	return ev
-
-
-static func _event_haunting_manifestation() -> ArkEvent:
-	var ev := ArkEvent.new()
-	ev.id = "haunting_manifestation"
-	ev.title = "👁 PRESENÇA DESCONHECIDA NA ARCA"
-	ev.room_id = "medbay"
-	ev.is_emergency = true
-	var ghost_hint: String = "As câmeras contam UM morador a mais no escuro."
-	if GameState.last_deceased_name != "":
-		ghost_hint = "Sussurros com a voz de %s ecoam pelos alto-falantes e as câmeras contam um morador a mais no escuro!" % GameState.last_deceased_name
-	ev.description = "ALGO ENTROU NA ARCA SEM QUE NINGUÉM PERCEBESSE. %s As luzes morrem e o pânico paralisa o abrigo." % ghost_hint
-	ev.minigame_type = "reactor_seq"
-	ev.minigame_specialist_tags = ["computer_scientist", "family_terminal"]
+	ev.description = "Sincronize os 3 rotores no osciloscópio (velocidade elevada de Ciclo 7!) antes do apagão letal."
+	ev.minigame_type = "distributor"
+	ev.minigame_specialist_tags = ["engineer", "nuclear_scientist", "computer_scientist"]
 	ev.minigame_success = {
-		"delta_power": -12, "delta_supplies": 0, "delta_morale": 12, "delta_politics": 8, "delta_contamination": 0,
-		"pacifies_haunting": true,
-		"outcome": "Você sobrecarregou os refletores de emergência e expulsou a anomalia das sombras!"
+		"delta_power": 18, "delta_supplies": 0, "delta_morale": 10, "delta_politics": 10, "delta_contamination": 0,
+		"exposes_spy": true,
+		"outcome": "Rotores travados em sincronia perfeita! A energia voltou rugindo por toda a Arca!"
 	}
 	ev.minigame_fail = {
-		"delta_power": -30, "delta_supplies": 0, "delta_morale": -50, "delta_politics": -30, "delta_contamination": 0,
-		"haunting_defeat": true,
-		"outcome": "As luzes se apagaram de vez... e a sombra avançou sobre a Sala de Controle."
+		"delta_power": -26, "delta_supplies": -10, "delta_morale": -22, "delta_politics": -14, "delta_contamination": 0,
+		"kills_in_room": true,
+		"outcome": "APAGÃO VIOLENTO! No pânico da escuridão total, um morador foi morto no setor das máquinas!"
 	}
 	ev.options = [
 		{
-			"label": "[Criança Doente] \"Ela só está perdida no escuro...\" — Deixar a criança guiar a sombra",
-			"required_professions": ["family_terminal"],
-			"delta_power": 4, "delta_supplies": 0, "delta_morale": 26, "delta_politics": 14, "delta_contamination": 0,
-			"auth_delta": 0, "demo_delta": 2, "despot_delta": 0, "exposes_spy": false, "pacifies_haunting": true,
-			"outcome": "A criança estendeu a mão no corredor escuro e sussurrou uma canção. A sombra se dissolveu em luz quente — a Arca inteira chorou de alívio."
-		},
-		{
-			"label": "Lacrar metade dos corredores e queimar energia máxima nos holofotes (-28 Energia, -22 Moral)",
+			"label": "Queimar gerador diesel reserva e decretar toque de recolher (-16 Suprim., -12 Moral)",
 			"required_professions": [],
-			"delta_power": -28, "delta_supplies": -14, "delta_morale": -22, "delta_politics": -10, "delta_contamination": 0,
-			"auth_delta": 1, "demo_delta": 0, "despot_delta": 0, "exposes_spy": false, "pacifies_haunting": true,
-			"outcome": "Os holofotes queimaram boa parte da reserva elétrica, mas os sussurros cessaram."
+			"delta_power": 8, "delta_supplies": -16, "delta_morale": -12, "delta_politics": -4, "delta_contamination": 0,
+			"auth_delta": 2, "demo_delta": 0, "despot_delta": 1,
+			"outcome": "O diesel segurou o suporte de vida, mas a fumaça e o toque de recolher sufocaram a Arca."
 		}
 	]
 	return ev
 
 
-static func _event_secret_marrow_cure() -> ArkEvent:
+static func _event_c8_faction_brawl() -> ArkEvent:
+	var ev := ArkEvent.new()
+	ev.id = "c8_faction_brawl"
+	ev.title = "🔥 CICLO 8 — CONFRONTO SANGRENTO NO REFEITÓRIO"
+	ev.room_id = "cafeteria"
+	ev.is_emergency = true
+	var pol := _who(["politician", "citizen"], "Líder da ala dura")
+	var opp := _who(["artist", "biologist", "medic"], "Porta-voz dos trabalhadores")
+	ev.dialogue_lines = [
+		_line(opp, "REFEITÓRIO", "#ff6b6b", "\"Chega! Achamos caixas escondidas de remédio e comida trancadas pelo grupo de %s enquanto a gente passa fome!\"" % pol),
+		_line(pol, "REFEITÓRIO", "#ffd166", "\"Eram reservas estratégicas! Essa ralé vai quebrar a Arca inteira! Comandante, dê ordem de força agora!\""),
+		_line(opp, "REFEITÓRIO", "#ff6b6b", "\"Eles pegaram barras de ferro! Se você não intervier agora, vai morrer gente neste refeitório!\"")
+	]
+	ev.description = "O confinamento prolongado explodiu em luta física entre facções! Sua decisão tem consequências permanentes."
+	ev.options = [
+		{
+			"label": "[Artista / Médico] Intervir no meio da multidão e redistribuir tudo em assembleia (+14 Suprim., +12 Moral, +10 Polít.)",
+			"required_professions": ["artist", "medic"],
+			"delta_power": 0, "delta_supplies": 14, "delta_morale": 12, "delta_politics": 10, "delta_contamination": 0,
+			"auth_delta": 0, "demo_delta": 3, "despot_delta": -2,
+			"outcome": "A mediação evitou o massacre e devolveu os estoques escondidos ao bem comum."
+		},
+		{
+			"label": "Reprimir o motim à força e punir os líderes (ÓBITO NO CONFRONTO, +14 Polít., -18 Moral)",
+			"required_professions": [],
+			"delta_power": 0, "delta_supplies": 8, "delta_morale": -18, "delta_politics": 14, "delta_contamination": 0,
+			"auth_delta": 3, "demo_delta": 0, "despot_delta": 2,
+			"kills_in_room": true,
+			"outcome": "O motim foi esmagado a ferro e fogo. Um morador tombou no refeitório — ninguém mais ousa levantar a voz."
+		},
+		{
+			"label": "Cedê-los acesso livre aos depósitos para evitar sangue (-18 Suprim., -12 Polít., +6 Moral)",
+			"required_professions": [],
+			"delta_power": 0, "delta_supplies": -18, "delta_morale": 6, "delta_politics": -12, "delta_contamination": 0,
+			"auth_delta": 0, "demo_delta": 1, "despot_delta": 1,
+			"outcome": "Ninguém morreu hoje, mas o saque deixou os depósitos perigosamente baixos."
+		}
+	]
+	return ev
+
+
+static func _event_c9_secret_marrow_cure() -> ArkEvent:
 	var ev := ArkEvent.new()
 	ev.id = "secret_marrow_cure"
-	ev.title = "★ DESCOBERTA GENÉTICA: MEDULA COMPATÍVEL!"
+	ev.title = "★ CICLO 9 — MILAGRE GENÉTICO: MEDULA COMPATÍVEL!"
 	ev.room_id = "medbay"
 	ev.is_emergency = false
 	var medic := GameState.get_first_by_profession("medic")
@@ -483,26 +424,183 @@ static func _event_secret_marrow_cure() -> ArkEvent:
 	var med_name: String = medic.display_name if medic != null else "A médica"
 	var donor_name: String = donor.display_name if donor != null else "um morador"
 	var child_name: String = fam.display_name if fam != null else "a criança"
-	ev.description = "%s cruzou os exames de sangue da Arca e descobriu um milagre: %s tem medula óssea 100%% compatível com %s! Um transplante de emergência pode salvá-la definitivamente." % [med_name, donor_name, child_name]
+	ev.dialogue_lines = [
+		_line(med_name, "ENFERMARIA", "#55ff99", "\"Comandante, pare tudo! Eu cruzei o sangue de todos na Arca... e encontrei uma compatibilidade de 1 em 100.000!\""),
+		_line(donor_name, "DOADOR COMPATÍVEL", "#72efdd", "\"Minha medula é 100% compatível com a pequena de %s! Eu topo fazer a doação agora mesmo — sem pensar duas vezes!\"" % child_name),
+		_line(child_name, "ENFERMARIA", "#ffd6c2", "\"*lágrimas* ...Você salvou a gente nos trilhos, trouxe a médica certa e a pessoa certa no mesmo vagão... por favor, tente!\"")
+	]
+	ev.description = "Transplante de medula de emergência! Estabilize as válvulas cirúrgicas para curar a criança definitivamente e desbloquear o FINAL SECRETO!"
 	ev.minigame_type = "valves"
 	ev.minigame_specialist_tags = ["medic"]
 	ev.minigame_success = {
 		"delta_power": -6, "delta_supplies": -8, "delta_morale": 30, "delta_politics": 18, "delta_contamination": 0,
 		"cures_child": true,
 		"donor_name": donor_name,
-		"outcome": "MILAGRE NA ENFERMARIA! O transplante de medula foi um sucesso — a criança está CURADA!"
+		"outcome": "MILAGRE NA ENFERMARIA! O transplante foi um sucesso absoluto — a criança está CURADA!"
 	}
 	ev.minigame_fail = {
-		"delta_power": -8, "delta_supplies": -10, "delta_morale": -12, "delta_politics": -4, "delta_contamination": 0,
-		"outcome": "A pressão cirúrgica oscilou e o procedimento precisou ser interrompido por segurança."
+		"delta_power": -8, "delta_supplies": -10, "delta_morale": -14, "delta_politics": -6, "delta_contamination": 0,
+		"outcome": "A pressão cirúrgica oscilou e o transplante precisou ser abortado a tempo de salvar o doador."
 	}
 	ev.options = [
 		{
-			"label": "Adiar a cirurgia para poupar medicamentos (-10 Moral)",
+			"label": "Recusar a cirurgia para não arriscar energia e estoques (-16 Moral)",
 			"required_professions": [],
-			"delta_power": 0, "delta_supplies": 0, "delta_morale": -10, "delta_politics": -6, "delta_contamination": 0,
-			"auth_delta": 1, "demo_delta": 0, "despot_delta": 0, "exposes_spy": false,
-			"outcome": "Você escolheu não arriscar os estoques médicos."
+			"delta_power": 0, "delta_supplies": 0, "delta_morale": -16, "delta_politics": -8, "delta_contamination": 0,
+			"auth_delta": 2, "demo_delta": 0, "despot_delta": 1,
+			"outcome": "A chance única passou. A enfermaria mergulhou em silêncio."
+		}
+	]
+	return ev
+
+
+static func _event_c9_filter_rupture() -> ArkEvent:
+	var ev := ArkEvent.new()
+	ev.id = "c9_filter_rupture"
+	ev.title = "☢ CICLO 9 — RUPTURA DOS FILTROS ATMOSFÉRICOS"
+	ev.room_id = "medbay"
+	ev.is_emergency = true
+	var tech := _who(["biologist", "medic", "engineer"], "A central de ar")
+	ev.dialogue_lines = [
+		_line(tech, "SISTEMA DE AR", "#a7f432", "\"Nove ciclos filtrando cinza radioativa saturaram as membranas! Poeira externa está entrando pelos dutos!\""),
+		_line(tech, "SISTEMA DE AR", "#ff6b6b", "\"Se não estabilizarmos as válvulas de pressão agora, a radiação interna vai disparar — e alguém aqui não resiste!\"")
+	]
+	ev.description = "Poeira radioativa invadindo a Arca no Ciclo 9! Estabilize as válvulas no Nível III antes da contaminação massiva."
+	ev.minigame_type = "valves"
+	ev.minigame_specialist_tags = ["medic", "biologist", "engineer"]
+	ev.minigame_success = {
+		"delta_power": -4, "delta_supplies": -4, "delta_morale": 10, "delta_politics": 6, "delta_contamination": -18,
+		"outcome": "Filtros purgados! O ar limpo voltou a circular pelos três andares."
+	}
+	ev.minigame_fail = {
+		"delta_power": -10, "delta_supplies": -10, "delta_morale": -18, "delta_politics": -10, "delta_contamination": 30,
+		"kills_specialist_tags": ["medic", "biologist"],
+		"outcome": "RUPTURA TOTAL! A nuvem tóxica vitimou um especialista e contaminou os dutos da Arca!"
+	}
+	ev.options = [
+		{
+			"label": "Fechar dutos de emergência e sacrificar reservas de oxigênio (-14 Energia, -10 Suprim., +8% Rad)",
+			"required_professions": [],
+			"delta_power": -14, "delta_supplies": -10, "delta_morale": -10, "delta_politics": -6, "delta_contamination": 8,
+			"auth_delta": 1, "demo_delta": 0, "despot_delta": 0,
+			"outcome": "A vedação improvisada evitou mortes, mas drenou recursos críticos."
+		}
+	]
+	return ev
+
+
+static func _event_c10_surface_echoes() -> ArkEvent:
+	var ev := ArkEvent.new()
+	ev.id = "c10_surface_echoes"
+	ev.title = "📡 CICLO 10 — ECOS DA SUPERFÍCIE E SOMBRAS"
+	ev.room_id = "command"
+	ev.is_emergency = false
+	var cs := _who(["computer_scientist", "nuclear_scientist"], "A sala de rádio")
+	var art := _who(["artist", "citizen"], "Um sobrevivente abatido")
+	ev.dialogue_lines = [
+		_line(cs, "SALA DE COMANDO", "#72efdd", "\"Décimo ciclo... finalmente a antena externa captou sinais reais lá fora! Outra Arca sobreviveu a 40 km — mas o sinal vem cortado por ruídos estranhos.\""),
+		_line(art, "SALA DE COMANDO", "#d8b4fe", "\"Não é só o rádio... você também ouviu passos no corredor vazio ontem à noite? As câmeras piscaram e juram que tem alguém a mais aqui dentro.\""),
+		_line(cs, "SALA DE COMANDO", "#72efdd", "\"Faltam apenas 2 ciclos para a escotilha destravar. Como respondemos à outra Arca lá fora?\"")
+	]
+	ev.description = "Restam apenas 2 ciclos antes da abertura. Sua resposta ao rádio molda o contato com o Novo Mundo."
+	ev.options = [
+		{
+			"label": "[Cientista Comp.] Abrir canal criptografado e propor pacto de cooperação (+10 Suprim., +14 Moral, +10 Polít.)",
+			"required_professions": ["computer_scientist"],
+			"delta_power": -4, "delta_supplies": 10, "delta_morale": 14, "delta_politics": 10, "delta_contamination": 0,
+			"auth_delta": 0, "demo_delta": 2, "despot_delta": -1,
+			"outcome": "Aliança segura confirmada! Saber que há outros sobreviventes acendeu a esperança."
+		},
+		{
+			"label": "Responder em canal aberto anunciando nossa posição (+10 Moral, +4 Polít., -6 Energia)",
+			"required_professions": [],
+			"delta_power": -6, "delta_supplies": 0, "delta_morale": 10, "delta_politics": 4, "delta_contamination": 0,
+			"auth_delta": 0, "demo_delta": 2, "despot_delta": 0,
+			"outcome": "Uma voz humana respondeu do outro lado da estática — vocês não estão sozinhos."
+		},
+		{
+			"label": "Manter silêncio total de rádio e preparar defesa armada (+8 Energia, +6 Polít., -10 Moral)",
+			"required_professions": [],
+			"delta_power": 8, "delta_supplies": 4, "delta_morale": -10, "delta_politics": 6, "delta_contamination": 0,
+			"auth_delta": 2, "demo_delta": 0, "despot_delta": 2,
+			"outcome": "Silêncio absoluto. Segurança fria — mas a paranoia nos corredores ficou cortante."
+		}
+	]
+	return ev
+
+
+static func _event_c11_new_world_assembly() -> ArkEvent:
+	var ev := ArkEvent.new()
+	ev.id = "c11_new_world_assembly"
+	ev.title = "⚖ CICLO 11 — O JULGAMENTO DO NOVO MUNDO"
+	ev.room_id = "cafeteria"
+	ev.is_emergency = false
+	var despot := _who_trait("future_despot", _who(["politician", "nuclear_scientist"], "O líder tecnocrata"))
+	var voice_free := _who(["artist", "medic", "biologist"], "Um sobrevivente exausto")
+	var sci := _who(["nuclear_scientist", "computer_scientist", "engineer"], "A bancada técnica")
+	ev.dialogue_lines = [
+		_line(despot, "ASSEMBLEIA FINAL", "#ffb703", "\"Amanhã a rampa desce. Olhem o que nos destruiu lá fora: egoísmo, guerra e liberdade sem freio. Eu proponho a PAX TECNOCRÁTICA: um único comando, zero guerras, ordem total!\""),
+		_line(voice_free, "ASSEMBLEIA FINAL", "#72efdd", "\"Um mundo sem guerras mas sem liberdade é só uma Arca maior feita de grades! Se perdermos o direito de escolher, os mísseis venceram!\""),
+		_line(sci, "ASSEMBLEIA FINAL", "#a8e6cf", "\"Mas a paz livre também é frágil... daqui a vinte anos, nossos filhos não vão esquecer o horror e brigar de novo?\""),
+		_line(despot, "ASSEMBLEIA FINAL", "#ffb703", "\"A decisão final é sua, comandante. Você nos tirou dos trilhos — agora assine o destino da humanidade!\"")
+	]
+	ev.description = "O clímax moral da Arca #04. A carta que você assinar hoje define o destino político do Novo Mundo!"
+	ev.options = [
+		{
+			"label": "ASSINAR A CARTA DA PAZ LIVRE — Democracia, reconstrução e liberdade (mesmo frágil!)",
+			"required_professions": [],
+			"delta_power": 0, "delta_supplies": -4, "delta_morale": 16, "delta_politics": 12, "delta_contamination": 0,
+			"auth_delta": 0, "demo_delta": 4, "despot_delta": -4, "sets_peace_charter": true,
+			"outcome": "A Carta da Paz Livre foi assinada! Uma aposta corajosa na esperança — mas até quando ela resistirá?"
+		},
+		{
+			"label": "PROCLAMAR A PAX TECNOCRÁTICA — Comando de ferro: um mundo sem guerras, mas sem liberdade!",
+			"required_professions": [],
+			"delta_power": 10, "delta_supplies": 10, "delta_morale": -8, "delta_politics": 16, "delta_contamination": 0,
+			"auth_delta": 4, "demo_delta": 0, "despot_delta": 5, "sets_technocrat_pact": true,
+			"outcome": "A Pax Tecnocrática foi selada. O líder assumiu o comando absoluto sob silêncio disciplinado."
+		},
+		{
+			"label": "RECUSAR AMBOS — Cada um responde por si quando a comporta abrir (-10 Polít., -8 Moral)",
+			"required_professions": [],
+			"delta_power": 4, "delta_supplies": 4, "delta_morale": -8, "delta_politics": -10, "delta_contamination": 0,
+			"auth_delta": 1, "demo_delta": 1, "despot_delta": 0,
+			"outcome": "Nenhum pacto foi assinado. A Arca abrirá sem promessas — apenas sobreviventes diante das cinzas."
+		}
+	]
+	return ev
+
+
+static func _event_c12_final_breach_check() -> ArkEvent:
+	var ev := ArkEvent.new()
+	ev.id = "c12_final_countdown"
+	ev.title = "🚀 CICLO 12 — DESPRESSURIZAÇÃO DA COMPORTA FINAL"
+	ev.room_id = "command"
+	ev.is_emergency = true
+	var tech := _who(["nuclear_scientist", "engineer", "computer_scientist"], "O painel da comporta")
+	ev.dialogue_lines = [
+		_line(tech, "SALA DE COMANDO", "#55ff99", "\"Sensores externos confirmam o fim do inverno pesado! Mas as travas hidráulicas de 12 ciclos congelaram sob sobrecarga!\""),
+		_line(tech, "SALA DE COMANDO", "#ffd166", "\"Último teste no painel manual — destrave os circuitos agora para baixar a rampa da Arca #04 com segurança!\"")
+	]
+	ev.description = "Último desafio antes da Abertura da Arca! Destrave a caixa de circuitos da comporta no Nível III!"
+	ev.minigame_type = "wires"
+	ev.minigame_specialist_tags = ["nuclear_scientist", "engineer", "computer_scientist"]
+	ev.minigame_success = {
+		"delta_power": 10, "delta_supplies": 6, "delta_morale": 16, "delta_politics": 10, "delta_contamination": -6,
+		"outcome": "TRAVAS HIDRÁULICAS LIBERADAS! A Arca Reserva #04 está pronta para abrir ao Novo Mundo!"
+	}
+	ev.minigame_fail = {
+		"delta_power": -18, "delta_supplies": -8, "delta_morale": -18, "delta_politics": -8, "delta_contamination": 14,
+		"kills_in_room": true,
+		"outcome": "EXPLOSÃO NA TRAVA HIDRÁULICA! A comporta cedeu, mas custou uma última vida no limiar da saída!"
+	}
+	ev.options = [
+		{
+			"label": "Detonar os pinos de emergência da comporta (-14 Energia, -10 Moral, +8% Rad)",
+			"required_professions": [],
+			"delta_power": -14, "delta_supplies": -6, "delta_morale": -10, "delta_politics": -4, "delta_contamination": 8,
+			"auth_delta": 0, "demo_delta": 0, "despot_delta": 0,
+			"outcome": "Os pinos explodiram liberando a rampa principal entre faíscas e poeira!"
 		}
 	]
 	return ev

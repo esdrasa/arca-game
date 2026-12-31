@@ -490,39 +490,25 @@ func _draw_atmospheric_backdrop() -> void:
 	if _bg_tex != null:
 		c.draw_texture_rect(_bg_tex, Rect2(-40 + drift_x + sh.x, 76 + sh.y, w + 80, 600), false, Color(0.84 * flick, 0.82 * flick, 0.76 * flick))
 
-	# Sombras de sobreviventes PASSANDO caminhando pelo túnel (com balanço de passada real!)
+	# Sombras de sobreviventes PASSANDO caminhando pelo túnel (corpo inteiro coeso sem descolar pernas!)
 	if not _sil_textures.is_empty():
 		for wk: Dictionary in _walkers:
 			var stex: Texture2D = _sil_textures[int(wk["tex_idx"]) % _sil_textures.size()]
 			var sc: float = float(wk["scale"])
 			var ph: float = float(wk["phase"])
-			var dir: float = float(wk["dir"])
-			var sw: float = 250.0 * sc
-			var sh_h: float = 390.0 * sc
-			var bob_y: float = absf(sin(ph)) * -14.0 * sc
-			var lean_x: float = sin(ph) * 6.0 * sc
+			var sw: float = 248.0 * sc
+			var sh_h: float = 386.0 * sc
+			var bob_y: float = absf(sin(ph)) * -6.5 * sc
+			var sway_x: float = sin(ph) * 2.8 * sc
 			var wx: float = float(wk["x"]) + sh.x
 			var wy: float = door_b - sh_h + float(wk["y_off"]) + bob_y + sh.y
 			var alpha: float = float(wk["alpha"])
-			# Sombra no chão acompanhando o passo
-			c.draw_circle(Vector2(wx, door_b + float(wk["y_off"]) - 6.0 + sh.y), 44.0 * sc, Color(0.0, 0.0, 0.0, 0.42 * alpha))
-			# Desenha silhueta com leve cisalhamento de caminhada e direção!
-			var dst_x: float = wx - sw * 0.5 + lean_x
-			var sil_col := Color(0.07, 0.09, 0.09, alpha)
-			# Corpo superior + passo leve nas pernas dividindo em 2 faixas para dar movimento real às pernas!
-			var ts: Vector2 = stex.get_size()
-			var split_v: float = 0.56
-			var top_h: float = sh_h * split_v
-			var bot_h: float = sh_h * (1.0 - split_v)
-			c.draw_texture_rect_region(stex, Rect2(dst_x, wy, sw, top_h), Rect2(0, 0, ts.x, ts.y * split_v), sil_col)
-			# Perna esquerda e direita alternando passo na metade inferior da silhueta!
-			var half_sw: float = sw * 0.5
-			var l_lift: float = maxf(0.0, sin(ph)) * 22.0 * sc
-			var r_lift: float = maxf(0.0, -sin(ph)) * 22.0 * sc
-			var l_step: float = sin(ph) * 14.0 * sc * dir
-			var r_step: float = -sin(ph) * 14.0 * sc * dir
-			c.draw_texture_rect_region(stex, Rect2(dst_x + l_step, wy + top_h - l_lift, half_sw, bot_h), Rect2(0, ts.y * split_v, ts.x * 0.5, ts.y * (1.0 - split_v)), sil_col)
-			c.draw_texture_rect_region(stex, Rect2(dst_x + half_sw + r_step, wy + top_h - r_lift, half_sw, bot_h), Rect2(ts.x * 0.5, ts.y * split_v, ts.x * 0.5, ts.y * (1.0 - split_v)), sil_col)
+			# Sombra no chão pulsando sutilmente a cada passada
+			c.draw_circle(Vector2(wx, door_b + float(wk["y_off"]) - 6.0 + sh.y), (38.0 + absf(sin(ph)) * 5.0) * sc, Color(0.0, 0.0, 0.0, 0.42 * alpha))
+			# Silhueta inteira sólida e natural com leve balanço de caminhada (zero fenda no quadril!)
+			var dst_x: float = wx - sw * 0.5 + sway_x
+			var sil_col := Color(0.06, 0.08, 0.08, alpha)
+			c.draw_texture_rect(stex, Rect2(dst_x, wy, sw, sh_h), false, sil_col)
 
 	# Cinzas nucleares caindo
 	for i in range(42):

@@ -36,6 +36,11 @@ var _rush_kind: String = ""
 var _rush_elapsed: float = 0.0
 var _rush_duration: float = 1.35
 
+# Estado de CORRIDA FINAL (estilo Last Route nas últimas estações ou últimos 52s — sem terminal, decisão só pelo semblante!)
+var _panic_mode_active: bool = false
+var _panic_auto_elapsed: float = 0.0
+var _panic_auto_duration: float = 2.65
+
 var _next_blast_timer: float = 17.0
 var _heartbeat_timer: float = 0.0
 var _rng := RandomNumberGenerator.new()
@@ -108,6 +113,14 @@ func _process(delta: float) -> void:
 		_portrait.update_rush_threat(rp)
 		if rp >= 1.0:
 			_on_rush_breached()
+	elif _panic_mode_active and not _transition_lock:
+		_panic_auto_elapsed += delta
+		var pp: float = clampf(_panic_auto_elapsed / _panic_auto_duration, 0.0, 1.0)
+		_progress_bar.visible = true
+		_progress_bar.value = pp * 100.0
+		if pp >= 1.0:
+			# Tempo esgotou na corrida final: o passageiro pula direto para dentro do vagão!
+			_on_approve_pressed()
 
 	_next_blast_timer -= delta
 	if _next_blast_timer <= 0.0:
@@ -380,33 +393,49 @@ func _load_current_stop() -> void:
 	_progress_bar.visible = false
 	_portrait.clear_rush_threat()
 
-	var remaining_here: int = ppl.size() - _person_in_stop_idx - 1
-	_portrait.set_resident_arriving(r, _stop_idx, remaining_here)
+	# CORRIDA FINAL (estilo Last Route!): nas últimas 6 estações OU nos últimos 52 segundos,
+	# o terminal queima e sobreviventes correm tentando embarcar sozinhos — decida só pelo semblante!
+	_panic_mode_active = (_time_left <= 52.0 or _stop_idx >= _stops.size() - 6)
+	_panic_auto_elapsed = 0.0
+	_panic_auto_duration = 2.65 if _time_left > 24.0 else 2.20
+
+	_portrait.set_resident_arriving(r, _stop_idx, 0, _panic_mode_active, _panic_auto_duration)
 	_rail_view.set_current_gate(_stop_idx, r)
 
-	var group_note: String = "  [color=#ffd166](%d/%d)[/color]" % [_person_in_stop_idx + 1, ppl.size()] if ppl.size() > 1 else ""
-	_quote_label.text = "[color=#6aff84]%s[/color]%s:\n\"%s\"" % [r.display_name.to_upper(), group_note, r.quote]
+	if _panic_mode_active:
+		SkeuoUI.style_progress_bar(_progress_bar, Color(0.96, 0.34, 0.22), Color(0.10, 0.04, 0.04))
+		_doc_label.text = (
+			"[color=#ff4d4d]⚠ CORRIDA FINAL — SERVIDOR OFF-LINE! (ONDA IMINENTE)[/color]\n" +
+			"SEM TEMPO PARA DOSSIÊS! Olhe o rosto, olhos, suor e se mostra passe na mão!\n" +
+			"[color=#ffd166]Se não fechar a porta, esta pessoa vai pular para dentro![/color]"
+		)
+		_quote_label.text = "[color=#ffd166]PASSAGEIRO CORRENDO PARA A PORTA:[/color]\n\"%s\"" % r.quote
+		_terminal_label.text = "[color=#ff595e]> TERMINAL QUEIMADO — DECIDA PELO SEMBLANTE!\n> BARRE OS SUSPEITOS ANTES QUE A BARRA ENCHA![/color]"
+	else:
+		SkeuoUI.style_progress_bar(_progress_bar, Color(0.32, 0.96, 0.48), Color(0.03, 0.08, 0.05))
+		_quote_label.text = "[color=#6aff84]%s:[/color]\n\"%s\"" % [r.display_name.to_upper(), r.quote]
 
-	var doc_color: String = "#55ff7a" if r.doc_status == "VÁLIDO" else "#ffb703"
-	var extra_txt: String = ""
-	if r.bribe_supplies > 0:
-		extra_txt = "  [color=#ffd166](+%d Sup.)[/color]" % r.bribe_supplies
-	elif r.has_trait("terminal_illness"):
-		extra_txt = "  [color=#ff8a8a](Criança doente)[/color]"
+		var doc_color: String = "#55ff7a" if r.doc_status == "VÁLIDO" else "#ffb703"
+		var extra_txt: String = ""
+		if r.bribe_supplies > 0:
+			extra_txt = "  [color=#ffd166](+%d Sup.)[/color]" % r.bribe_supplies
+		elif r.has_trait("terminal_illness"):
+			extra_txt = "  [color=#ff8a8a](Criança doente)[/color]"
 
-	_doc_label.text = (
-		"NOME: [color=#ffffff]%s[/color] (%d anos)%s\n" % [r.display_name, r.age, group_note] +
-		"FUNÇÃO: [color=#72efdd]%s[/color]  |  %s\n" % [r.profession, r.faction] +
-		"PASSAPORTE: [color=%s]%s[/color]%s" % [doc_color, r.doc_status, extra_txt]
-	)
+		_doc_label.text = (
+			"NOME: [color=#ffffff]%s[/color] (%d anos)\n" % [r.display_name, r.age] +
+			"FUNÇÃO: [color=#72efdd]%s[/color]  |  %s\n" % [r.profession, r.faction] +
+			"PASSAPORTE: [color=%s]%s[/color]%s" % [doc_color, r.doc_status, extra_txt]
+		)
 
-	_terminal_label.text = "[color=#4ef570]> TERMINAL ATIVO // ESTAÇÃO E%02d.\n> Use [ZOOM ROSTO] (grátis). Cuidado com invasores e animais radioativos![/color]" % (_stop_idx + 1)
+		_terminal_label.text = "[color=#4ef570]> TERMINAL ATIVO // ESTAÇÃO E%02d.\n> Observe se mostra o passe na mão, use [ZOOM ROSTO] e vigie invasores![/color]" % (_stop_idx + 1)
+
 	_refresh_battery_ui()
 	_refresh_tool_buttons()
 	_update_top_bar(clampf(1.0 - (_time_left / GATE_TIME_SECONDS), 0.0, 1.0))
 
 	var threat: String = String(stop.get("rush_threat", ""))
-	if threat != "" and _person_in_stop_idx == 0:
+	if threat != "" and not _panic_mode_active:
 		stop["rush_threat"] = ""
 		_schedule_rush_threat(threat)
 
@@ -455,7 +484,7 @@ func _on_block_rush() -> void:
 	_portrait.clear_rush_threat()
 	_btn_reject.text = "BARRAR /\nFECHAR PORTA"
 	_rail_view.animate_reject_and_advance(_stop_idx + 1)
-	await _portrait.play_reject_and_drive_sequence(false)
+	await _portrait.play_reject_and_drive_sequence(false, false)
 	_stop_idx += 1
 	_person_in_stop_idx = 0
 	_load_current_stop()
@@ -497,14 +526,15 @@ func _refresh_battery_ui() -> void:
 
 func _refresh_tool_buttons() -> void:
 	var busy: bool = _active_task != "" or _transition_lock or _phase_finished or _rush_active
+	var offline: bool = _panic_mode_active
 	_btn_inspect.disabled = _transition_lock or _phase_finished or _rush_active
 	_btn_inspect.text = "SAIR ZOOM" if _inspect_active else "ZOOM ROSTO"
-	_btn_geiger.disabled = busy or _geiger_checked or _geiger_charges <= 0
-	_btn_geiger.text = "SEM BAT." if _geiger_charges <= 0 else ("GEIGER OK" if _geiger_checked else "GEIGER (%d)" % _geiger_charges)
-	_btn_dossier.disabled = busy or _dossier_checked or _dossier_queries <= 0
-	_btn_dossier.text = "SEM LINK" if _dossier_queries <= 0 else ("DOSSIÊ OK" if _dossier_checked else "DOSSIÊ (%d)" % _dossier_queries)
-	_btn_interrogate.disabled = busy or _interrogated
-	_btn_interrogate.text = "PERG. OK" if _interrogated else "PERGUNTAR"
+	_btn_geiger.disabled = busy or offline or _geiger_checked or _geiger_charges <= 0
+	_btn_geiger.text = "OFF-LINE" if offline else ("SEM BAT." if _geiger_charges <= 0 else ("GEIGER OK" if _geiger_checked else "GEIGER (%d)" % _geiger_charges))
+	_btn_dossier.disabled = busy or offline or _dossier_checked or _dossier_queries <= 0
+	_btn_dossier.text = "OFF-LINE" if offline else ("SEM LINK" if _dossier_queries <= 0 else ("DOSSIÊ OK" if _dossier_checked else "DOSSIÊ (%d)" % _dossier_queries))
+	_btn_interrogate.disabled = busy or offline or _interrogated
+	_btn_interrogate.text = "SEM TEMPO" if offline else ("PERG. OK" if _interrogated else "PERGUNTAR")
 	_btn_approve.disabled = _transition_lock or _phase_finished or _rush_active
 	_btn_depart.disabled = _transition_lock or _phase_finished or _rush_active
 
@@ -611,6 +641,7 @@ func _on_approve_pressed() -> void:
 	GameState.approve_resident(r)
 	_portrait.show_stamp(true)
 	AudioManager.play_stamp_approve()
+	AudioManager.play_board_thanks(_portrait.is_current_female())
 	_refresh_tool_buttons()
 
 	if GameState.approved_residents.size() >= GameState.MAX_ARK_SLOTS:
@@ -619,18 +650,11 @@ func _on_approve_pressed() -> void:
 		_load_current_stop()
 		return
 
-	var ppl: Array = _stops[_stop_idx]["people"]
-	if _person_in_stop_idx + 1 < ppl.size():
-		_rail_view.animate_board_and_advance(r, _stop_idx)
-		await get_tree().create_timer(0.45).timeout
-		_person_in_stop_idx += 1
-		_load_current_stop()
-	else:
-		_rail_view.animate_board_and_advance(r, _stop_idx + 1)
-		await _portrait.play_board_and_drive_sequence()
-		_stop_idx += 1
-		_person_in_stop_idx = 0
-		_load_current_stop()
+	_rail_view.animate_board_and_advance(r, _stop_idx + 1)
+	await _portrait.play_board_and_drive_sequence()
+	_stop_idx += 1
+	_person_in_stop_idx = 0
+	_load_current_stop()
 
 
 func _on_reject_pressed() -> void:
@@ -655,23 +679,11 @@ func _on_reject_pressed() -> void:
 		_quote_label.text = "[color=#ffd6c2]CRIANÇA (ATRAVÉS DO VIDRO):[/color]\n\"Vai ficar tudo bem, pai?...\""
 		_terminal_label.text = "[color=#ff9f9f]> Você fechou a porta para a família com a criança doente.\n> O eco da voz dela atravessa o vidro blindado...[/color]"
 
-	var ppl: Array = _stops[_stop_idx]["people"]
-	if _person_in_stop_idx + 1 < ppl.size() and not is_child_family:
-		AudioManager.play_stamp_reject()
-		await get_tree().create_timer(0.42).timeout
-		_person_in_stop_idx += 1
-		_load_current_stop()
-	elif is_child_family and _person_in_stop_idx + 1 < ppl.size():
-		# Mesmo havendo outra pessoa na estação, dá o peso emocional completo da voz da criança!
-		await _portrait.play_reject_and_drive_sequence(true)
-		_person_in_stop_idx += 1
-		_load_current_stop()
-	else:
-		_rail_view.animate_reject_and_advance(_stop_idx + 1)
-		await _portrait.play_reject_and_drive_sequence(is_child_family)
-		_stop_idx += 1
-		_person_in_stop_idx = 0
-		_load_current_stop()
+	_rail_view.animate_reject_and_advance(_stop_idx + 1)
+	await _portrait.play_reject_and_drive_sequence(is_child_family, not is_child_family)
+	_stop_idx += 1
+	_person_in_stop_idx = 0
+	_load_current_stop()
 
 
 func _on_depart_station_pressed() -> void:
@@ -692,7 +704,7 @@ func _on_depart_station_pressed() -> void:
 	_portrait.show_stamp(false)
 	_refresh_tool_buttons()
 	_rail_view.animate_reject_and_advance(_stop_idx + 1)
-	await _portrait.play_reject_and_drive_sequence(leaving_child_family)
+	await _portrait.play_reject_and_drive_sequence(leaving_child_family, not leaving_child_family)
 	_stop_idx += 1
 	_person_in_stop_idx = 0
 	_load_current_stop()

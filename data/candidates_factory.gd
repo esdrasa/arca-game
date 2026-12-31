@@ -51,12 +51,10 @@ static func create_station_stops() -> Array[Dictionary]:
 			else:
 				stop["rush_threat"] = "rad_rat"
 
-		# 1 ou 2 civis normais esperando nesta estação (para o jogador decidir se aceita mais de um!)
-		var count: int = 2 if (rng.randf() < 0.34 and p_idx + 1 < all_people.size()) else 1
-		for k in range(count):
-			if p_idx < all_people.size():
-				(stop["people"] as Array).append(all_people[p_idx])
-				p_idx += 1
+		# Estritamente 1 passageiro por estação (sem fila dupla confusa — foco total na leitura e ritmo!)
+		if p_idx < all_people.size():
+			(stop["people"] as Array).append(all_people[p_idx])
+			p_idx += 1
 		if (stop["people"] as Array).is_empty() and not all_people.is_empty():
 			# Nunca repete a família única (Pai & Criança) em fallback!
 			var fb_idx: int = st % all_people.size()

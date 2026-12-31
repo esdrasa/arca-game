@@ -1,12 +1,12 @@
 class_name GateCharacterRig
 extends Node2D
 
-## Rig Articulado 2D por Malha Deformável (12x20 vértices com cinemática por osso/zona):
-## - Pernas esquerda e direita com passo real alternado, elevação de joelho/pé e profundidade
-## - Braços articulados girando pelos ombros em contra-fase ao andar, gesticulando ao falar
-##   e batendo no vidro da porta quando barrados!
-## - Cabeça independente inclinando/acenando, piscada natural, boca animada na fala,
-##   respiração torácica, tosse e sintomas nítidos estilo "Quarantine Zone".
+## Rig Articulado 2D Refinado (malha 12x20 com deformação contida e natural — zero distorção borrachuda!):
+## - Passo limpo nas pernas e balanço contido dos braços/ombros
+## - Gesto de "carteirada" (mão estendendo o documento à frente para políticos/VIPs/passes válidos;
+##   quem está com passe rasurado/falso/vencido evita mostrar a mão — pista visual orgânica!)
+## - Expressões faciais vivas (calmo, ansioso, arrogante, fala animada, pânico/grito de boca aberta
+##   atrás do vidro ao ser barrado!) + sintomas nítidos no Zoom Facial.
 
 enum RigMode { WALKING, WAITING, BOARDING, REJECTED_GLASS }
 
@@ -98,14 +98,19 @@ var mode: RigMode = RigMode.WAITING
 var silhouette_mix: float = 0.0
 var light_flicker: float = 1.0
 var is_talking: bool = false
+var panic_rush_mode: bool = false
 
 var _time: float = 0.0
 var _walk_phase: float = 0.0
 var _walk_blend: float = 0.0
 var _reject_blend: float = 0.0
+var _reject_time: float = 0.0
 var _talk_blend: float = 0.0
+var _pass_extend: float = 0.0
 var _cough_phase: float = 0.0
 var _is_pair_sprite: bool = false
+var _shows_pass_in_hand: bool = false
+var _is_vip_carteirada: bool = false
 var _last_sprite_file: String = ""
 var _target_h: float = 380.0
 var _target_w: float = 248.0
@@ -163,9 +168,36 @@ func set_resident(r: ResidentData) -> void:
 	_cough_phase = 0.0
 	_walk_phase = 0.0
 	_reject_blend = 0.0
+	_reject_time = 0.0
+	_pass_extend = 0.0
+	_shows_pass_in_hand = false
+	_is_vip_carteirada = false
+	if r != null and not r.is_pair:
+		# Políticos/VIPs dão "carteirada" estendendo o passe dourado; civis com passe VÁLIDO costumam mostrar;
+		# quem tem documento RASURADO/FALSIFICADO/VENCIDO/INCOMPLETO evita estender a mão (pista visual real!).
+		if r.doc_status == "VÁLIDO":
+			if r.profession_tag == "politician" or r.has_trait("corrupt") or r.id == "daniel":
+				_shows_pass_in_hand = true
+				_is_vip_carteirada = true
+			elif absi(r.id.hash()) % 100 < 52:
+				_shows_pass_in_hand = true
 	if _mesh_poly != null:
 		_apply_resident_visuals()
 	queue_redraw()
+
+
+func is_female_current() -> bool:
+	return resident != null and _is_female_resident(resident)
+
+
+func shows_vip_carteirada() -> bool:
+	return _is_vip_carteirada
+
+
+func get_current_texture() -> Texture2D:
+	if _mesh_poly != null:
+		return _mesh_poly.texture
+	return null
 
 
 func _load_char_tex(file_name: String) -> Texture2D:
@@ -219,7 +251,6 @@ func _apply_resident_visuals() -> void:
 		var sc: float = _target_h / maxf(ts.y, 1.0)
 		_target_w = ts.x * sc
 
-		# Configura UVs em pixels da textura (como Polygon2D espera no Godot 4!)
 		var px_uvs := PackedVector2Array()
 		px_uvs.resize(_norm_uvs.size())
 		for k in range(_norm_uvs.size()):
@@ -262,18 +293,16 @@ func _update_deformed_mesh(cough_amt: float) -> void:
 	var w: float = _target_w
 	var h: float = _target_h
 	var stride_s: float = sin(_walk_phase)
-	var stride_c: float = cos(_walk_phase)
-	var step_bob: float = absf(stride_s) * -9.5 * _walk_blend
-	var breath: float = sin(_time * 2.4)
-	var idle_shift: float = sin(_time * 1.35) * 4.5 * (1.0 - _walk_blend)
-	var head_nod: float = (sin(_time * 9.0) * 0.055 * _talk_blend) + sin(_time * 1.1) * 0.032 * (1.0 - _walk_blend)
-	var talk_gest: float = sin(_time * 6.8) * _talk_blend
-	var pound_p: float = sin(_time * 21.0) * _reject_blend
+	var step_bob: float = absf(stride_s) * -5.2 * _walk_blend
+	var breath: float = sin(_time * 2.3)
+	var idle_shift: float = sin(_time * 1.25) * 2.4 * (1.0 - _walk_blend)
+	var head_nod: float = (sin(_time * 8.5) * 0.036 * _talk_blend) + sin(_time * 1.05) * 0.020 * (1.0 - _walk_blend)
+	var talk_gest: float = sin(_time * 6.4) * _talk_blend
+	var pound_p: float = sin(_time * 20.0) * _reject_blend
 	var has_tremor: float = 1.0 if _has_sign("tremor") else 0.0
 
-	# Calcula posição da cabeça para sincronizar perfeitamente os sintomas desenhados em _draw()
-	var head_dx: float = idle_shift * 0.9 - stride_s * 7.0 * _walk_blend + sin(_time * 44.0) * 2.4 * has_tremor
-	var head_dy: float = step_bob + breath * -2.2 + cough_amt * 10.5
+	var head_dx: float = idle_shift * 0.8 - stride_s * 3.2 * _walk_blend + sin(_time * 44.0) * 1.8 * has_tremor
+	var head_dy: float = step_bob + breath * -1.6 + cough_amt * 7.5
 	_head_offset_cur = Vector2(head_dx, head_dy)
 
 	var count: int = _norm_uvs.size()
@@ -284,122 +313,83 @@ func _update_deformed_mesh(cough_amt: float) -> void:
 		var p := Vector2((u - 0.5) * w, (v - 0.985) * h)
 
 		if not _is_pair_sprite:
-			# === ZONAS ANATÔMICAS DO PERSONAGEM INDIVIDUAL ===
 			var w_head: float = _smooth(0.24, 0.14, v)
-			var w_leg: float = _smooth(0.51, 0.59, v)
-			var w_torso: float = _smooth(0.16, 0.25, v) * (1.0 - w_leg)
-			var w_arm_l: float = _smooth(0.37, 0.23, u) * _smooth(0.19, 0.27, v) * (1.0 - _smooth(0.55, 0.63, v))
-			var w_arm_r: float = _smooth(0.63, 0.77, u) * _smooth(0.19, 0.27, v) * (1.0 - _smooth(0.55, 0.63, v))
-			var w_leg_l: float = _smooth(0.52, 0.44, u) * w_leg
-			var w_leg_r: float = _smooth(0.48, 0.56, u) * w_leg
+			var w_leg: float = _smooth(0.54, 0.63, v)
+			var w_torso: float = _smooth(0.17, 0.26, v) * (1.0 - w_leg)
+			var w_arm_l: float = _smooth(0.35, 0.22, u) * _smooth(0.20, 0.28, v) * (1.0 - _smooth(0.54, 0.62, v))
+			var w_arm_r: float = _smooth(0.65, 0.78, u) * _smooth(0.20, 0.28, v) * (1.0 - _smooth(0.54, 0.62, v))
+			var w_leg_l: float = _smooth(0.52, 0.43, u) * w_leg
+			var w_leg_r: float = _smooth(0.48, 0.57, u) * w_leg
 
-			# 1) Balanço global de passo + transferência de peso em repouso
 			var upper_w: float = 1.0 - w_leg
-			p.y += step_bob * (0.45 + 0.55 * upper_w)
-			p.x += (idle_shift - stride_s * 6.5 * _walk_blend) * (1.0 - v * 0.72)
+			p.y += step_bob * (0.40 + 0.60 * upper_w)
+			p.x += (idle_shift - stride_s * 3.2 * _walk_blend) * (1.0 - v * 0.75)
 
-			# 2) Respiração torácica (peito sobe e expande suavemente!)
-			p.x += (u - 0.5) * breath * 5.2 * w_torso
-			p.y += breath * -2.8 * (w_torso + w_head * 0.65)
+			# Respiração torácica sutil e natural
+			p.x += (u - 0.5) * breath * 3.0 * w_torso
+			p.y += breath * -1.8 * (w_torso + w_head * 0.6)
 
-			# 3) PERNA ESQUERDA & DIREITA — passo real articulado pelo quadril + joelho!
+			# Pernas com passo realista e contido (sem esticar/borrachar a calça!)
 			if w_leg_l > 0.005:
-				var hip_l := Vector2(-0.10 * w, -0.45 * h)
-				var knee_t: float = clampf((v - 0.54) / 0.46, 0.0, 1.0)
-				var ang_l: float = stride_s * 0.20 * _walk_blend
-				var rp_l: Vector2 = _rot_around(p, hip_l, ang_l)
-				# Elevação do pé + perspectiva (perna avançando fica maior e mais alta!)
-				var lift_l: float = maxf(0.0, stride_s) * 32.0 * knee_t * _walk_blend
-				var depth_l: float = stride_s * 6.0 * knee_t * _walk_blend
-				rp_l.y -= lift_l
-				rp_l.x -= depth_l * 0.6
-				rp_l.y += maxf(0.0, -stride_c) * 4.0 * knee_t * _walk_blend
+				var hip_l := Vector2(-0.10 * w, -0.44 * h)
+				var knee_t: float = clampf((v - 0.56) / 0.44, 0.0, 1.0)
+				var rp_l: Vector2 = _rot_around(p, hip_l, stride_s * 0.085 * _walk_blend)
+				rp_l.y -= maxf(0.0, stride_s) * 14.0 * knee_t * _walk_blend
 				p = p.lerp(rp_l, w_leg_l)
 
 			if w_leg_r > 0.005:
-				var hip_r := Vector2(0.10 * w, -0.45 * h)
-				var knee_t: float = clampf((v - 0.54) / 0.46, 0.0, 1.0)
-				var ang_r: float = -stride_s * 0.20 * _walk_blend
-				var rp_r: Vector2 = _rot_around(p, hip_r, ang_r)
-				var lift_r: float = maxf(0.0, -stride_s) * 32.0 * knee_t * _walk_blend
-				var depth_r: float = -stride_s * 6.0 * knee_t * _walk_blend
-				rp_r.y -= lift_r
-				rp_r.x += depth_r * 0.6
-				rp_r.y += maxf(0.0, stride_c) * 4.0 * knee_t * _walk_blend
+				var hip_r := Vector2(0.10 * w, -0.44 * h)
+				var knee_t: float = clampf((v - 0.56) / 0.44, 0.0, 1.0)
+				var rp_r: Vector2 = _rot_around(p, hip_r, -stride_s * 0.085 * _walk_blend)
+				rp_r.y -= maxf(0.0, -stride_s) * 14.0 * knee_t * _walk_blend
 				p = p.lerp(rp_r, w_leg_r)
 
-			# 4) BRAÇO ESQUERDO & DIREITO — balanço em contra-fase + gesto de fala + batida no vidro!
+			# Braços articulados suaves (contra-fase no passo + gesto de fala + leve elevação se estendendo passe!)
 			if w_arm_l > 0.005:
-				var sh_l := Vector2(-0.18 * w, -0.74 * h)
-				var hand_t: float = clampf((v - 0.24) / 0.34, 0.0, 1.0)
-				var arm_ang_l: float = -stride_s * 0.28 * _walk_blend + sin(_time * 1.9) * 0.045 * (1.0 - _walk_blend) - _reject_blend * (0.42 + pound_p * 0.14)
+				var sh_l := Vector2(-0.19 * w, -0.74 * h)
+				var hand_t: float = clampf((v - 0.25) / 0.32, 0.0, 1.0)
+				var arm_ang_l: float = -stride_s * 0.12 * _walk_blend + sin(_time * 1.9) * 0.025 * (1.0 - _walk_blend) - _reject_blend * (0.24 + pound_p * 0.08)
 				var ap_l: Vector2 = _rot_around(p, sh_l, arm_ang_l)
-				ap_l.y -= (maxf(0.0, -stride_s) * 14.0 * _walk_blend + _reject_blend * (30.0 + pound_p * 12.0)) * hand_t
-				ap_l.x += _reject_blend * 16.0 * hand_t
+				ap_l.y -= (maxf(0.0, -stride_s) * 6.0 * _walk_blend + _reject_blend * (18.0 + pound_p * 7.0)) * hand_t
 				p = p.lerp(ap_l, w_arm_l)
 
 			if w_arm_r > 0.005:
-				var sh_r := Vector2(0.18 * w, -0.74 * h)
-				var hand_t: float = clampf((v - 0.24) / 0.34, 0.0, 1.0)
-				var arm_ang_r: float = stride_s * 0.28 * _walk_blend - sin(_time * 2.1) * 0.045 * (1.0 - _walk_blend) - talk_gest * 0.22 + _reject_blend * (0.42 - pound_p * 0.14)
+				var sh_r := Vector2(0.19 * w, -0.74 * h)
+				var hand_t: float = clampf((v - 0.25) / 0.32, 0.0, 1.0)
+				var pass_lift: float = _pass_extend * 0.14
+				var arm_ang_r: float = stride_s * 0.12 * _walk_blend - sin(_time * 2.1) * 0.025 * (1.0 - _walk_blend) - talk_gest * 0.14 - pass_lift + _reject_blend * (0.24 - pound_p * 0.08)
 				var ap_r: Vector2 = _rot_around(p, sh_r, arm_ang_r)
-				ap_r.y -= (maxf(0.0, stride_s) * 14.0 * _walk_blend + absf(talk_gest) * 16.0 + _reject_blend * (30.0 - pound_p * 12.0)) * hand_t
-				ap_r.x -= _reject_blend * 16.0 * hand_t
+				ap_r.y -= (maxf(0.0, stride_s) * 6.0 * _walk_blend + absf(talk_gest) * 10.0 + _pass_extend * 12.0 + _reject_blend * (18.0 - pound_p * 7.0)) * hand_t
 				p = p.lerp(ap_r, w_arm_r)
 
-			# 5) CABEÇA independente (inclina, acena ao falar, curva na tosse!)
 			if w_head > 0.005:
 				var neck := Vector2(0.0, -0.77 * h)
-				var hp: Vector2 = _rot_around(p, neck, head_nod + cough_amt * 0.14)
-				hp.y += cough_amt * 12.0
+				var hp: Vector2 = _rot_around(p, neck, head_nod + cough_amt * 0.10)
+				hp.y += cough_amt * 8.0
 				p = p.lerp(hp, w_head)
 
-			# 6) Tosse (tronco encurva) + tremor nervoso
-			p.y += cough_amt * 8.0 * w_torso
+			p.y += cough_amt * 5.0 * w_torso
 			if has_tremor > 0.5:
-				p.x += sin(_time * 46.0 + v * 12.0) * 2.6 * upper_w
-				p.y += cos(_time * 38.0 + u * 8.0) * 1.4 * upper_w
+				p.x += sin(_time * 46.0 + v * 12.0) * 1.8 * upper_w
+				p.y += cos(_time * 38.0 + u * 8.0) * 1.0 * upper_w
 		else:
-			# === DUPLA PAI & CRIANÇA DOENTE (ambos com passo articulado separado!) ===
+			# Dupla Pai & Criança com passos discretos e naturais
 			var is_child_w: float = _smooth(0.52, 0.60, u) * _smooth(0.34, 0.44, v)
 			var is_dad_w: float = 1.0 - is_child_w
-
-			# Pai (esquerda, centro u=0.33)
 			if is_dad_w > 0.01:
-				var d_leg: float = _smooth(0.52, 0.60, v)
+				var d_leg: float = _smooth(0.54, 0.62, v)
 				var d_leg_l: float = _smooth(0.35, 0.28, u) * d_leg * is_dad_w
 				var d_leg_r: float = _smooth(0.32, 0.40, u) * d_leg * is_dad_w
-				var d_head: float = _smooth(0.24, 0.14, v) * is_dad_w
-				p.y += step_bob * (0.4 + 0.6 * (1.0 - d_leg)) * is_dad_w
-				p.y += breath * -2.5 * (1.0 - d_leg) * is_dad_w
+				p.y += step_bob * (0.4 + 0.6 * (1.0 - d_leg)) * is_dad_w + breath * -1.8 * (1.0 - d_leg) * is_dad_w
 				if d_leg_l > 0.01:
-					var kt: float = clampf((v - 0.54) / 0.46, 0.0, 1.0)
-					p.y -= maxf(0.0, stride_s) * 28.0 * kt * _walk_blend * d_leg_l
-					p.x += stride_s * 8.0 * kt * _walk_blend * d_leg_l
+					p.y -= maxf(0.0, stride_s) * 12.0 * clampf((v - 0.56) / 0.44, 0.0, 1.0) * _walk_blend * d_leg_l
 				if d_leg_r > 0.01:
-					var kt: float = clampf((v - 0.54) / 0.46, 0.0, 1.0)
-					p.y -= maxf(0.0, -stride_s) * 28.0 * kt * _walk_blend * d_leg_r
-					p.x -= stride_s * 8.0 * kt * _walk_blend * d_leg_r
-				if d_head > 0.01:
-					var d_neck := Vector2(-0.16 * w, -0.77 * h)
-					p = p.lerp(_rot_around(p, d_neck, head_nod * 0.8), d_head)
-
-			# Criança (direita, centro u=0.72) — passo pequeno mais rápido + leve tremor de frio!
+					p.y -= maxf(0.0, -stride_s) * 12.0 * clampf((v - 0.56) / 0.44, 0.0, 1.0) * _walk_blend * d_leg_r
 			if is_child_w > 0.01:
-				var c_phase: float = _walk_phase * 1.35 + 1.1
-				var cs: float = sin(c_phase)
-				var c_leg: float = _smooth(0.72, 0.78, v)
-				var c_leg_l: float = _smooth(0.74, 0.68, u) * c_leg * is_child_w
-				var c_leg_r: float = _smooth(0.70, 0.77, u) * c_leg * is_child_w
-				p.y += absf(cs) * -6.5 * _walk_blend * is_child_w
-				p.x += sin(_time * 18.0) * 1.4 * is_child_w # leve tremor da criança doente
-				p.y += sin(_time * 3.2) * -1.8 * (1.0 - c_leg) * is_child_w
-				if c_leg_l > 0.01:
-					var kt: float = clampf((v - 0.74) / 0.26, 0.0, 1.0)
-					p.y -= maxf(0.0, cs) * 18.0 * kt * _walk_blend * c_leg_l
-				if c_leg_r > 0.01:
-					var kt: float = clampf((v - 0.74) / 0.26, 0.0, 1.0)
-					p.y -= maxf(0.0, -cs) * 18.0 * kt * _walk_blend * c_leg_r
+				var cs: float = sin(_walk_phase * 1.3 + 1.0)
+				var c_leg: float = _smooth(0.73, 0.80, v)
+				p.y += absf(cs) * -4.2 * _walk_blend * is_child_w + sin(_time * 3.0) * -1.4 * (1.0 - c_leg) * is_child_w
+				p.x += sin(_time * 18.0) * 1.1 * is_child_w
 
 		_verts[k] = p
 
@@ -411,9 +401,18 @@ func _process(delta: float) -> void:
 	var walking: bool = (mode == RigMode.WALKING or mode == RigMode.BOARDING)
 	_walk_blend = lerpf(_walk_blend, 1.0 if walking else 0.0, clampf(delta * 9.0, 0.0, 1.0))
 	_reject_blend = lerpf(_reject_blend, 1.0 if mode == RigMode.REJECTED_GLASS else 0.0, clampf(delta * 10.0, 0.0, 1.0))
+	if mode == RigMode.REJECTED_GLASS:
+		_reject_time += delta
+	else:
+		_reject_time = 0.0
 	_talk_blend = lerpf(_talk_blend, 1.0 if is_talking else 0.0, clampf(delta * 9.0, 0.0, 1.0))
+
+	# Estende a mão com o documento assim que sai da sombra e chega à porta!
+	var want_pass: float = 1.0 if (_shows_pass_in_hand and silhouette_mix < 0.25 and (mode == RigMode.WAITING or (panic_rush_mode and mode == RigMode.WALKING))) else 0.0
+	_pass_extend = lerpf(_pass_extend, want_pass, clampf(delta * 6.5, 0.0, 1.0))
+
 	if _walk_blend > 0.01:
-		_walk_phase += delta * 10.6
+		_walk_phase += delta * (12.8 if panic_rush_mode else 9.6)
 
 	var cough_amt: float = 0.0
 	if resident != null and (resident.visual_signs.has("mouth_bleed") or resident.has_trait("contaminated")):
@@ -441,7 +440,7 @@ func _draw() -> void:
 	var sh_w: float = 104.0 if _is_pair_sprite else 56.0
 	draw_ellipse_shadow(Vector2(0.0, 2.0), sh_w, 13.0, Color(0.0, 0.0, 0.0, 0.54))
 
-	if silhouette_mix > 0.55:
+	if silhouette_mix > 0.58:
 		return
 
 	var vis_alpha: float = clampf(1.0 - silhouette_mix * 1.5, 0.0, 1.0)
@@ -452,19 +451,10 @@ func _draw() -> void:
 	var neck_y: float = eye_y + 32.0
 	var chest_y: float = eye_y + 76.0
 
-	# Piscada natural nos olhos (traz vida imediata mesmo parado!)
-	var blink_t: float = fmod(_time + float(absi(resident.id.hash()) % 5) * 0.7, 4.4)
-	if blink_t > 4.24 and not _has_sign("red_eyes"):
-		draw_line(Vector2(fx - 13.0, eye_y), Vector2(fx - 4.0, eye_y), Color(0.10, 0.08, 0.07, 0.82 * vis_alpha), 3.0)
-		draw_line(Vector2(fx + 4.0, eye_y), Vector2(fx + 13.0, eye_y), Color(0.10, 0.08, 0.07, 0.82 * vis_alpha), 3.0)
+	# === EXPRESSÕES FACIAIS DINÂMICAS (estilo Last Route — visíveis no Zoom e atrás do vidro!) ===
+	_draw_facial_expression(fx, eye_y, mouth_y, vis_alpha)
 
-	# Boca animada abrindo e fechando durante fala / interrogatório!
-	if is_talking:
-		var m_open: float = maxf(0.0, sin(_time * 22.0)) * 5.2
-		if m_open > 0.8:
-			draw_rect(Rect2(fx - 5.5, mouth_y - 1.5, 11.0, m_open), Color(0.12, 0.04, 0.04, 0.88 * vis_alpha))
-
-	# === SINTOMAS GRAVES DE CONTAMINAÇÃO (QUARANTINE ZONE — BEM VISÍVEIS NO ZOOM!) ===
+	# === SINTOMAS GRAVES DE CONTAMINAÇÃO (QUARANTINE ZONE) ===
 	if _has_sign("red_eyes"):
 		draw_circle(Vector2(fx - 9.0, eye_y), 5.0, Color(0.98, 0.10, 0.10, 0.88 * vis_alpha))
 		draw_circle(Vector2(fx + 9.0, eye_y), 5.0, Color(0.98, 0.10, 0.10, 0.88 * vis_alpha))
@@ -536,12 +526,87 @@ func _draw() -> void:
 	if _has_sign("minor_nosebleed"):
 		draw_line(Vector2(fx + 2.2, nose_y), Vector2(fx + 2.7, nose_y + 10.0), Color(0.80, 0.10, 0.10, 0.90 * vis_alpha), 2.5)
 
-	# Passaporte físico estendido
-	if mode == RigMode.WAITING and not _is_pair_sprite:
-		var pass_pos := Vector2(fx + 42.0, chest_y + 38.0 + sin(_time * 2.6) * 2.5)
-		draw_rect(Rect2(pass_pos.x - 13.0, pass_pos.y - 10.0, 26.0, 18.0), Color(0.76, 0.72, 0.60, vis_alpha))
-		draw_rect(Rect2(pass_pos.x - 13.0, pass_pos.y - 10.0, 26.0, 18.0), Color(0.18, 0.16, 0.14, vis_alpha), false, 1.5)
-		draw_rect(Rect2(pass_pos.x - 10.0, pass_pos.y - 6.0, 10.0, 4.5), Color(0.24, 0.56, 0.36, vis_alpha))
+	# === MÃO ESTENDIDA MOSTRANDO O DOCUMENTO ("CARTEIRADA" estilo Last Route 00:08!) ===
+	if _pass_extend > 0.05 and not _is_pair_sprite:
+		_draw_extended_hand_pass(fx, chest_y, vis_alpha * _pass_extend)
+
+
+func _draw_facial_expression(fx: float, eye_y: float, mouth_y: float, vis_alpha: float) -> void:
+	var brow_col := Color(0.14, 0.10, 0.08, 0.72 * vis_alpha)
+	var blink_t: float = fmod(_time + float(absi(resident.id.hash()) % 5) * 0.7, 4.4)
+
+	if mode == RigMode.REJECTED_GLASS:
+		# 00:09 -> 00:10 Last Route: sobrancelhas tensas, olhos arregalados e boca ESCANCARADA gritando!
+		draw_line(Vector2(fx - 15.0, eye_y - 9.0), Vector2(fx - 4.0, eye_y - 5.5), brow_col, 2.8)
+		draw_line(Vector2(fx + 15.0, eye_y - 9.0), Vector2(fx + 4.0, eye_y - 5.5), brow_col, 2.8)
+		var scream_open: float = 4.5 + (6.5 if _reject_time > 0.22 else 1.5) + absf(sin(_time * 24.0)) * 2.5
+		draw_rect(Rect2(fx - 8.0, mouth_y - 2.0, 16.0, scream_open), Color(0.10, 0.02, 0.03, 0.94 * vis_alpha))
+		# Dentes superiores visíveis no grito!
+		draw_rect(Rect2(fx - 6.0, mouth_y - 1.5, 12.0, 2.5), Color(0.86, 0.84, 0.76, 0.90 * vis_alpha))
+		return
+
+	# Piscada natural nos olhos
+	if blink_t > 4.24 and not _has_sign("red_eyes"):
+		draw_line(Vector2(fx - 13.0, eye_y), Vector2(fx - 4.0, eye_y), Color(0.10, 0.08, 0.07, 0.82 * vis_alpha), 3.0)
+		draw_line(Vector2(fx + 4.0, eye_y), Vector2(fx + 13.0, eye_y), Color(0.10, 0.08, 0.07, 0.82 * vis_alpha), 3.0)
+
+	# Sobrancelhas expressivas por perfil (arrogante para políticos/déspota; tenso/suplicante para contaminados/pânico)
+	if _is_vip_carteirada:
+		# Arrogante / confiante ("carteirada")
+		draw_line(Vector2(fx - 14.0, eye_y - 6.5), Vector2(fx - 4.0, eye_y - 8.0), brow_col, 2.2)
+		draw_line(Vector2(fx + 4.0, eye_y - 8.0), Vector2(fx + 14.0, eye_y - 6.5), brow_col, 2.2)
+	elif panic_rush_mode or resident.has_trait("contaminated") or resident.has_trait("spy") or resident.has_trait("terminal_illness"):
+		# Ansioso / assustado (sobrancelhas inclinadas para dentro)
+		draw_line(Vector2(fx - 14.0, eye_y - 5.5), Vector2(fx - 4.0, eye_y - 8.8), brow_col, 2.2)
+		draw_line(Vector2(fx + 14.0, eye_y - 5.5), Vector2(fx + 4.0, eye_y - 8.8), brow_col, 2.2)
+
+	# Boca animada abrindo e fechando durante fala / corrida desesperada!
+	if is_talking or panic_rush_mode:
+		var spd: float = 22.0 if is_talking else 14.0
+		var m_open: float = maxf(0.0, sin(_time * spd)) * (5.5 if is_talking else 4.0)
+		if m_open > 0.9:
+			draw_rect(Rect2(fx - 5.8, mouth_y - 1.5, 11.6, m_open), Color(0.12, 0.04, 0.04, 0.88 * vis_alpha))
+
+
+func _draw_extended_hand_pass(fx: float, chest_y: float, alpha: float) -> void:
+	## Desenha o braço/mão estendidos para a frente oferecendo o passe oficial ("carteirada"!).
+	var reach: float = _pass_extend
+	var sway_y: float = sin(_time * 2.8) * 2.6
+	var shoulder := Vector2(fx + 48.0, chest_y + 12.0)
+	var hand := Vector2(fx + lerpf(56.0, 26.0, reach), chest_y + lerpf(58.0, 34.0, reach) + sway_y)
+	var sleeve_col: Color = resident.suit_color.darkened(0.18)
+	sleeve_col.a = alpha
+	var skin_col: Color = resident.skin_color
+	skin_col.a = alpha
+
+	# Antebraço estendido em perspectiva para a câmera
+	draw_line(shoulder, hand + Vector2(6.0, 6.0), Color(0.0, 0.0, 0.0, 0.42 * alpha), 19.0)
+	draw_line(shoulder, hand, sleeve_col, 16.0)
+	# Punho / camisa branca se político VIP
+	if _is_vip_carteirada:
+		draw_circle(hand + Vector2(4.0, 2.0), 8.5, Color(0.88, 0.88, 0.86, alpha))
+	# Mão segurando o passe
+	draw_circle(hand, 9.5, skin_col)
+
+	# Cartão / Credencial estendida (dourada brilhante para "carteirada" de político/VIP; verde/bege para civil!)
+	var card_w: float = 38.0 if _is_vip_carteirada else 32.0
+	var card_h: float = 25.0 if _is_vip_carteirada else 21.0
+	var card_pos := hand + Vector2(-card_w * 0.72, -card_h * 0.55)
+	var card_r := Rect2(card_pos, Vector2(card_w, card_h))
+	draw_rect(Rect2(card_pos + Vector2(3, 4), Vector2(card_w, card_h)), Color(0.0, 0.0, 0.0, 0.48 * alpha))
+	var card_bg := Color(0.92, 0.76, 0.30, alpha) if _is_vip_carteirada else Color(0.76, 0.78, 0.68, alpha)
+	var seal_col := Color(0.82, 0.16, 0.14, alpha) if _is_vip_carteirada else Color(0.20, 0.62, 0.36, alpha)
+	draw_rect(card_r, card_bg)
+	draw_rect(card_r, Color(0.14, 0.12, 0.10, alpha), false, 1.8)
+	# Foto e selo oficial no passe
+	draw_rect(Rect2(card_pos + Vector2(4, 4), Vector2(9, 11)), Color(0.22, 0.24, 0.26, alpha))
+	draw_rect(Rect2(card_pos + Vector2(16, 5), Vector2(card_w - 20, 4)), seal_col)
+	draw_rect(Rect2(card_pos + Vector2(16, 12), Vector2(card_w - 22, 3)), Color(0.20, 0.22, 0.20, 0.75 * alpha))
+	# Dedo polegar sobre a borda do passe
+	draw_circle(hand + Vector2(-3.0, 2.0), 4.5, skin_col.darkened(0.08))
+	# Brilho sutil de "carteirada" VIP!
+	if _is_vip_carteirada and sin(_time * 6.0) > 0.2:
+		draw_line(card_pos + Vector2(4, 2), card_pos + Vector2(14, card_h - 2), Color(1.0, 0.98, 0.80, 0.65 * alpha), 2.5)
 
 
 func draw_ellipse_shadow(center: Vector2, rx: float, ry: float, col: Color) -> void:

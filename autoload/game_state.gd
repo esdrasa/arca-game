@@ -1,38 +1,42 @@
 extends Node
 
-## Estado persistente entre Fase 1 (Trilho / Portões), Fase 2 (Confinamento) e Fase 3 (Abertura / Derrota).
-## Inclui dificuldade punitiva, mortes reais de moradores e sistema sobrenatural raro (Assombração).
+## Estado persistente entre Fase 1 (Trilho / Portões), Fase 2 (12 Ciclos de Confinamento)
+## e Fase 3 (Epílogo Cinematográfico em 4 Atos / 6 Finais Distintos / Derrota).
 
 const MAX_ARK_SLOTS: int = 8
 const TOTAL_STATIONS: int = 36
-const TOTAL_CYCLES: int = 6
+const TOTAL_CYCLES: int = 12
 
 var approved_residents: Array[ResidentData] = []
 var rejected_residents: Array[ResidentData] = []
 
-# Recursos principais da Arca (0 a 100) — mais apertados para tornar a sobrevivência tensa!
-var power: int = 58
-var supplies: int = 56
-var morale: int = 58
-var political_stability: int = 56
+# Recursos principais da Arca (0 a 100) — equilibrados para gerar tensão real ao longo de 12 ciclos!
+var power: int = 56
+var supplies: int = 54
+var morale: int = 56
+var political_stability: int = 54
 var internal_contamination: int = 0
 
-# Progresso e arcos políticos/emocionais/sobrenaturais
+# Progresso e arcos políticos/ideológicos/emocionais (nível Detroit: Become Human)
 var current_cycle: int = 1
 var authoritarian_score: int = 0
 var democratic_score: int = 0
 var despot_influence: int = 0
+var technocrat_pact: bool = false
+var peace_charter: bool = false
 var rejected_terminal_family: bool = false
 var event_log: Array[String] = []
 var triggered_event_ids: Array[String] = []
 var spies_exposed: int = 0
 
-# Mortes e Assombração Rara (elemento sobrenatural surpresa!)
+# Mortes reais, perda de especialistas e Assombração Surpresa (pós-Ciclo 10, estilo Roxy/FNAF!)
 var deaths_count: int = 0
+var exiled_count: int = 0
 var last_deceased_name: String = ""
 var haunting_active: bool = false
 var haunting_pacified: bool = false
 var haunting_defeat: bool = false
+var haunting_strikes: int = 0
 var empty_ark_defeat: bool = false
 var phase1_breach_defeat: String = "" # "", "rad_dog", "rad_rat", "maniac"
 var child_cured: bool = false
@@ -49,24 +53,28 @@ func _ready() -> void:
 func reset_run() -> void:
 	approved_residents.clear()
 	rejected_residents.clear()
-	power = 58
-	supplies = 56
-	morale = 58
-	political_stability = 56
+	power = 56
+	supplies = 54
+	morale = 56
+	political_stability = 54
 	internal_contamination = 0
 	current_cycle = 1
 	authoritarian_score = 0
 	democratic_score = 0
 	despot_influence = 0
+	technocrat_pact = false
+	peace_charter = false
 	rejected_terminal_family = false
 	event_log.clear()
 	triggered_event_ids.clear()
 	spies_exposed = 0
 	deaths_count = 0
+	exiled_count = 0
 	last_deceased_name = ""
 	haunting_active = false
 	haunting_pacified = false
 	haunting_defeat = false
+	haunting_strikes = 0
 	empty_ark_defeat = false
 	phase1_breach_defeat = ""
 	child_cured = false
@@ -84,15 +92,14 @@ func approve_resident(resident: ResidentData) -> bool:
 		political_stability = clampi(political_stability - 6, 0, 100)
 		log_entry("Acordo no trilho com %s rendeu +%d suprimentos, mas gerou revolta." % [resident.display_name, resident.bribe_supplies])
 	if resident.has_trait("contaminated"):
-		internal_contamination = clampi(internal_contamination + 22, 0, 100)
+		internal_contamination = clampi(internal_contamination + 20, 0, 100)
 	if resident.has_trait("future_despot"):
-		morale = clampi(morale + 10, 0, 100)
-		political_stability = clampi(political_stability + 6, 0, 100)
+		morale = clampi(morale + 8, 0, 100)
+		political_stability = clampi(political_stability + 5, 0, 100)
 		despot_influence += 2
 	if resident.has_trait("terminal_illness"):
 		morale = clampi(morale + 5, 0, 100)
-		# Criança doente consome mais recursos médicos/aquecimento logo na entrada!
-		supplies = clampi(supplies - 10, 0, 100)
+		supplies = clampi(supplies - 8, 0, 100)
 		power = clampi(power - 4, 0, 100)
 	EventBus.resources_changed.emit()
 	return true
@@ -103,7 +110,7 @@ func reject_resident(resident: ResidentData) -> void:
 	if resident.has_trait("terminal_illness"):
 		rejected_terminal_family = true
 		morale = clampi(morale - 12, 0, 100)
-		log_entry("Você deixou %s para trás no túnel. O remorso abala a equipe." % resident.display_name)
+		log_entry("Você deixou %s para trás no túnel. O eco da voz da criança não sai da sua cabeça." % resident.display_name)
 		EventBus.resources_changed.emit()
 
 
@@ -117,11 +124,12 @@ func apply_delta(p_power: int = 0, p_supplies: int = 0, p_morale: int = 0, p_pol
 
 
 func apply_cycle_upkeep() -> void:
-	# Sobreviver consome recursos reais a cada ciclo!
+	# Desgaste real por ciclo (12 ciclos): sem especialistas vivos, os recursos sangram rápido!
+	var alive_n: int = maxi(count_alive(), 1)
 	var p_loss: int = -7
-	var s_loss: int = -8
+	var s_loss: int = -6 - int(alive_n / 3)
 	var m_delta: int = -4
-	var pol_delta: int = 0
+	var pol_delta: int = -1
 	var rad_delta: int = 0
 
 	if has_profession("nuclear_scientist") or has_profession("engineer"):
@@ -129,27 +137,26 @@ func apply_cycle_upkeep() -> void:
 	if has_profession("biologist"):
 		s_loss += 3
 	if has_profession("artist"):
-		m_delta += 5
+		m_delta += 4
+	if has_profession("medic"):
+		rad_delta -= 2
+		m_delta += 1
 	if has_active_trait("contaminated"):
-		rad_delta += 12
+		rad_delta += 9
 		m_delta -= 3
 	if has_active_trait("spy") and spies_exposed == 0:
-		p_loss -= 6
-		pol_delta -= 7
+		p_loss -= 4
+		pol_delta -= 5
 	if has_active_trait("future_despot"):
 		despot_influence += 1
 	if has_active_trait("terminal_illness") and not child_cured:
-		# Criança doente exige cuidado contínuo pesado até ser curada!
-		s_loss -= 6
-		p_loss -= 4
-	if haunting_active and not haunting_pacified:
-		m_delta -= 10
+		s_loss -= 4
+		p_loss -= 2
 
 	apply_delta(p_loss, s_loss, m_delta, pol_delta, rad_delta)
 
 
 func kill_resident_in_room(room_id: String, cause: String) -> ResidentData:
-	# Tenta vitimar alguém na sala da emergência (ou qualquer morador vivo, poupando a criança terminal se possível)
 	var candidate: ResidentData = null
 	for r: ResidentData in approved_residents:
 		if r.alive and r.preferred_room == room_id and not r.has_trait("terminal_illness"):
@@ -166,35 +173,46 @@ func kill_resident_in_room(room_id: String, cause: String) -> ResidentData:
 				candidate = r
 				break
 
-	if candidate != null:
-		candidate.alive = false
-		deaths_count += 1
-		last_deceased_name = candidate.display_name
-		apply_delta(0, 0, -14, -8, 0)
-		log_entry("ÓBITO NA ARCA: %s morreu (%s)." % [candidate.display_name, cause])
-		# Chance elevada (65%) de uma assombração despertar após uma morte dentro da Arca!
-		if not haunting_active and not haunting_pacified and _rng.randf() < 0.65:
-			haunting_active = true
-			log_entry("...As luzes dos corredores piscaram em silêncio após a morte de %s." % candidate.display_name)
+	return _mark_resident_dead(candidate, cause)
+
+
+func kill_specialist_by_tags(tags: Array[String], cause: String) -> ResidentData:
+	# Perda real de um especialista (ex.: engenheiro, médico ou biólogo atingido por doença/acidente!),
+	# tornando os mini-games seguintes genuinamente difíceis!
+	var candidate: ResidentData = null
+	for tag: String in tags:
+		for r: ResidentData in approved_residents:
+			if r.alive and r.profession_tag == tag and not r.has_trait("terminal_illness"):
+				candidate = r
+				break
+		if candidate != null:
+			break
+	if candidate == null:
+		return kill_resident_in_room("medbay", cause)
+	return _mark_resident_dead(candidate, cause)
+
+
+func _mark_resident_dead(candidate: ResidentData, cause: String) -> ResidentData:
+	if candidate == null:
+		return null
+	candidate.alive = false
+	deaths_count += 1
+	last_deceased_name = candidate.display_name
+	apply_delta(0, 0, -12, -6, 0)
+	log_entry("ÓBITO NA ARCA: %s (%s) morreu — %s." % [candidate.display_name, candidate.profession, cause])
 	return candidate
 
 
-func maybe_roll_rare_haunting() -> void:
-	# Assombração rara e arrepiante na Fase 2:
-	# - 65% após um óbito na Arca
-	# - 45% a partir do Ciclo 2 se você recusou a família com a criança doente nos trilhos
-	# - 22% de chance misteriosa por ciclo a partir do Ciclo 2 (ou 35% se a moral estiver baixa)
-	if haunting_active or haunting_pacified:
-		return
-	if deaths_count > 0 and _rng.randf() < 0.65:
+func maybe_roll_late_haunting() -> bool:
+	## Assombração surpresa (estilo Roxy/FNAF): NUNCA aparece antes do Ciclo 10!
+	## A partir do Ciclo 10, pode surpreender o jogador de repente (não fica pairando toda hora!).
+	if haunting_pacified or current_cycle < 10:
+		return false
+	var chance: float = 0.55 if (deaths_count > 0 or rejected_terminal_family) else 0.34
+	if _rng.randf() < chance:
 		haunting_active = true
-		log_entry("...As câmeras internas detectaram uma silhueta a mais nos corredores.")
-	elif current_cycle >= 2 and rejected_terminal_family and _rng.randf() < 0.45:
-		haunting_active = true
-		log_entry("...Alguém sussurrou nos alto-falantes da Arca. As luzes piscam.")
-	elif current_cycle >= 2 and ((morale <= 48 and _rng.randf() < 0.35) or _rng.randf() < 0.22):
-		haunting_active = true
-		log_entry("...Anomalia nas câmeras: o sensor conta um ocupante a mais na Arca #04.")
+		return true
+	return false
 
 
 func count_alive() -> int:
@@ -233,12 +251,19 @@ func get_first_by_profession(tag: String) -> ResidentData:
 	return null
 
 
+func get_any_alive_except(exclude_ids: Array[String]) -> ResidentData:
+	for r: ResidentData in approved_residents:
+		if r.alive and not exclude_ids.has(r.id):
+			return r
+	return null
+
+
 func is_ark_collapsed() -> bool:
 	if haunting_defeat:
-		defeat_reason = "A entidade sobrenatural tomou a Arca na escuridão."
+		defeat_reason = "A entidade nas sombras tomou a Sala de Controle."
 		return true
 	if count_alive() <= 0:
-		defeat_reason = "Nenhum morador sobreviveu ao confinamento."
+		defeat_reason = "Nenhum morador sobreviveu aos 12 ciclos de confinamento."
 		return true
 	if internal_contamination >= 100:
 		defeat_reason = "Contaminação radioativa atingiu 100% nos dutos da Arca."
@@ -247,13 +272,13 @@ func is_ark_collapsed() -> bool:
 		defeat_reason = "Colapso total do reator — suporte de vida desligado."
 		return true
 	if supplies <= 0:
-		defeat_reason = "Fome e colapso de água — estoques zeraram antes da abertura."
+		defeat_reason = "Fome e colapso hídrico — estoques zeraram antes da abertura."
 		return true
 	if morale <= 0:
 		defeat_reason = "Colapso psicológico coletivo — moradores abriram a escotilha no inverno nuclear."
 		return true
 	if political_stability <= 0:
-		defeat_reason = "Guerra civil interna — facções destruíram a Sala de Controle."
+		defeat_reason = "Guerra civil interna — facções destruíram a Sala de Comando."
 		return true
 	return false
 
@@ -293,15 +318,15 @@ func evaluate_defeat() -> Dictionary:
 			"title": "ARCA SELADA VAZIA",
 			"subtitle": "ZERO SOBREVIVENTES EMBARCADOS ANTES DO IMPACTO",
 			"color": Color(0.95, 0.42, 0.28),
-			"summary": "O vagão blindado atravessou os 12 portões sem aceitar ninguém. A Arca #04 foi selada perfeitamente intacta — mas sem uma única alma para reconstruir o mundo."
+			"summary": "O vagão blindado atravessou as estações sem aceitar ninguém. A Arca #04 foi selada perfeitamente intacta — mas sem uma única alma para reconstruir o mundo."
 		}
 	if haunting_defeat:
 		return {
 			"kind": "haunting",
-			"title": "A ARCA NÃO ESTAVA SOZINHA",
+			"title": "A SOMBRA NA SALA DE CONTROLE",
 			"subtitle": "SINAL INTERROMPIDO — ANOMALIA NÃO IDENTIFICADA NAS CÂMERAS",
 			"color": Color(0.76, 0.42, 0.96),
-			"summary": "Algo entrou nos corredores depois da morte dentro da Arca — ou esteve escondido desde os trilhos. As câmeras gravaram todas as portas abrindo sozinhas antes de o sinal virar estática pura."
+			"summary": "Depois do 10º ciclo, algo rompeu a escuridão dos dutos e saltou sobre as câmeras. Quando os holofotes falharam pela segunda vez, todas as portas da Arca se abriram sozinhas para o inverno nuclear."
 		}
 	if internal_contamination >= 100:
 		return {
@@ -329,84 +354,233 @@ func evaluate_defeat() -> Dictionary:
 
 
 func evaluate_ending() -> Dictionary:
-	# FINAL SECRETO: A criança doente foi curada via transplante de medula compatível!
+	var alive: int = count_alive()
+	var donor_str: String = marrow_donor_name if marrow_donor_name != "" else "um doador compatível"
+
+	# 1) FINAL SECRETO: A CURA MILAGROSA — com as pessoas certas no mesmo barco, até o impossível acontece!
 	if child_cured and has_active_trait("terminal_illness"):
 		return {
-			"id": "secret_cure",
+			"id": "miracle_cure",
 			"cinematic_mode": "secret_cure",
-			"title": "FINAL SECRETO: O MILAGRE DA ARCA #04",
-			"subtitle": "A ciência e a compaixão venceram até o impossível.",
-			"color": Color(0.45, 0.98, 0.82),
+			"title": "O MILAGRE DA ARCA #04",
+			"subtitle": "Com as pessoas certas no mesmo barco, até o impossível foi alcançado.",
+			"color": Color(0.42, 0.98, 0.82),
 			"sky_tint": Color(0.98, 0.92, 0.80),
-			"summary": "Graças à médica especialista e à medula compatível de %s, a criança sobreviveu à doença terminal. Quando a rampa da Arca desce diante do novo amanhecer, ela corre livre na frente de todos — prova viva de que valeu a pena não perder a humanidade." % (marrow_donor_name if marrow_donor_name != "" else "um doador compatível")
+			"summary": "A médica que você salvou, a medula compatível de %s e sua escolha de não abandonar uma criança doente provaram que ciência e compaixão juntas vencem até o fim do mundo." % donor_str,
+			"acts": [
+				{
+					"tag": "ATO I — O DIA EM QUE A ESCOTILHA CAIU",
+					"title": "A PRIMEIRA CORRIDA SOB O SOL",
+					"art": "dawn_child",
+					"text": "Quando a rampa hidráulica tocou o solo úmido após 12 ciclos no escuro, ninguém sacou armas. A criança que todos davam como condenada soltou a mão do pai e correu primeiro para sentir o vento no rosto."
+				},
+				{
+					"tag": "ATO II — O MILAGRE NA ENFERMARIA",
+					"title": "CIÊNCIA QUE NÃO PERDEU A ALMA",
+					"art": "lab_hope",
+					"text": "O transplante feito com a medula de %s entrou para os registros da nova humanidade. Sem a médica e sem a coragem de arriscar estoques para salvar uma vida, a Arca #04 teria sido apenas concreto frio." % donor_str
+				},
+				{
+					"tag": "ATO III — RECONSTRUÇÃO",
+					"title": "SEMENTES SOBRE AS CINZAS",
+					"art": "city_reborn",
+					"text": "Os %d sobreviventes ergueram o primeiro hospital aberto no vale. Outras Arcas captaram seu sinal de rádio e descobriram que não era preciso virar monstro para sobreviver ao apocalipse." % alive
+				},
+				{
+					"tag": "ATO IV — LEGADO",
+					"title": "ATÉ O IMPOSSÍVEL É ALCANÇÁVEL",
+					"art": "horizon_gold",
+					"text": "Décadas depois, quando perguntavam como a civilização sobreviveu às ogivas, a resposta era simples: um ex-oficial nos trilhos escolheu as pessoas certas — e não deixou a humanidade para trás."
+				}
+			]
 		}
-	# FINAL SOMBRIO: Mundo com Zumbis / Mutantes Radioativos (alta radiação interna ou saída sem controle biológico!)
-	if internal_contamination >= 45:
+
+	# 2) FUTURO RADIOATIVO CONDENADO (alta radiação interna ou surto fora de controle)
+	if internal_contamination >= 42:
 		return {
-			"id": "radioactive_zombies",
+			"id": "radioactive_doomed",
 			"cinematic_mode": "zombies",
-			"title": "MUNDO DOS MUTANTES RADIOATIVOS",
-			"subtitle": "A radiação não matou tudo lá fora... ela transformou.",
-			"color": Color(0.60, 0.96, 0.32),
-			"sky_tint": Color(0.42, 0.62, 0.34),
-			"summary": "Quando a rampa hidráulica desce sob uma neblina esverdeada, figuras cambaleantes e deformadas pela radiação avançam pela costa. Vocês sobreviveram ao bunker — mas o mundo lá fora pertence agora aos infectados."
+			"title": "FUTURO RADIOATIVO CONDENADO",
+			"subtitle": "A radiação não destruiu a vida lá fora — ela a corrompeu para sempre.",
+			"color": Color(0.58, 0.96, 0.30),
+			"sky_tint": Color(0.40, 0.62, 0.32),
+			"summary": "A contaminação que entrou no vagão e se espalhou pela Arca era apenas um prenúncio. Do lado de fora, a névoa verde e mutantes radioativos condenam os últimos humanos a uma agonia lenta.",
+			"acts": [
+				{
+					"tag": "ATO I — NÉVOA ESMERALDA",
+					"title": "O CONTADOR GEIGER NÃO CALA",
+					"art": "toxic_fog",
+					"text": "Assim que os selos da Arca #04 romperam, o cheiro metálico de ozônio invadiu os pulmões. O céu continuava coberto por nuvens esverdeadas — o inverno nuclear nunca realmente acabou."
+				},
+				{
+					"tag": "ATO II — OS QUE FICARAM LÁ FORA",
+					"title": "SOMBRAS NA NEBLINA",
+					"art": "mutants_horde",
+					"text": "Figuras cambaleantes e deformadas pela radiação avançaram pela estrada inundada. Os mesmos animais e infectados que rondavam os trilhos agora eram os verdadeiros donos da superfície."
+				},
+				{
+					"tag": "ATO III — SANGUE ENVENENADO",
+					"title": "UMA HERANÇA CONDENADA",
+					"art": "ruined_sky",
+					"text": "Com %d%% de contaminação acumulada nos próprios pulmões dos moradores, cada semana na superfície virou luta por filtros e iodo. A terra rejeitava qualquer semente." % internal_contamination
+				},
+				{
+					"tag": "ATO IV — O ÚLTIMO SINAL",
+					"title": "UM MUNDO SEM AMANHÃ",
+					"art": "toxic_end",
+					"text": "A Arca #04 cumpriu sua função por 12 ciclos, mas abriu tarde demais — ou cedo demais. A humanidade sobreviveu à explosão apenas para assistir ao próprio fim em câmera lenta."
+				}
+			]
 		}
-	if has_active_trait("future_despot") and despot_influence >= 5:
+
+	# 3) POUCOS SOBREVIVENTES — UM MUNDO SOLITÁRIO CONDENADO PELO CAOS HUMANO!
+	if alive <= 3:
 		return {
-			"id": "dune_despot",
+			"id": "solitary_chaos",
 			"cinematic_mode": "destroyed",
-			"title": "O IMPÉRIO DO MESSIAS",
-			"subtitle": "O salvador carismático tornou-se um déspota absoluto.",
-			"color": Color(0.96, 0.68, 0.22),
-			"sky_tint": Color(0.75, 0.44, 0.24),
-			"summary": "Daniel Valen começou unindo os desesperados com esperança — e terminou venerado como profeta incontestável. Sobre um mundo em ruínas e cinzas, a Arca marcha ajoelhada sob sua cruzada."
+			"title": "OS ÚLTIMOS NÁUFRAGOS",
+			"subtitle": "Um mundo solitário — prova do caos que o ser humano provoca a si mesmo.",
+			"color": Color(0.92, 0.44, 0.32),
+			"sky_tint": Color(0.46, 0.34, 0.30),
+			"summary": "Apenas %d sobrevivente(s) pisaram fora da rampa após %d morte(s) lá dentro. Não foram só as bombas que destruíram vocês — foi o medo, a desconfiança e o caos humano dentro do próprio abrigo." % [alive, deaths_count],
+			"acts": [
+				{
+					"tag": "ATO I — CORREDORES VAZIOS",
+					"title": "QUEM SOBROU PARA CONTAR?",
+					"art": "empty_corridor",
+					"text": "Quando a comporta desceu, o eco dos passos na rampa era dolorosamente curto. Apenas %d alma(s) saíram de um bunker feito para oito — deixando camas vazias e nomes riscados no concreto." % alive
+				},
+				{
+					"tag": "ATO II — O VERDADEIRO INIMIGO",
+					"title": "O CAOS QUE CARREGAMOS DENTRO",
+					"art": "ruined_sky",
+					"text": "As bombas lá fora haviam sido disparadas sem coordenação por humanos em pânico. Dentro da Arca, brigas, sabotagens e perdas repetiram em miniatura o mesmo desastre que queimou o planeta."
+				},
+				{
+					"tag": "ATO III — SOLIDÃO ABSOLUTA",
+					"title": "NENHUMA RESPOSTA NO RÁDIO",
+					"art": "lonely_wasteland",
+					"text": "Pequenos demais para reconstruir energia, medicina ou lavoura, os últimos sobreviventes caminharam entre esqueletos de concreto sob um silêncio ensurdecedor. O rádio só devolvia estática."
+				},
+				{
+					"tag": "ATO IV — EPITÁFIO",
+					"title": "CONDENADOS PELA PRÓPRIA NATUREZA",
+					"art": "lonely_end",
+					"text": "O mundo não acabou por falta de abrigos. Acabou porque, mesmo à beira da extinção, o ser humano nunca aprendeu a parar de se destruir."
+				}
+			]
 		}
-	if haunting_pacified:
+
+	# 4) MUNDO TECNOCRÁTICO / DÉSPOTA CARISMÁTICO — SEM GUERRAS, MAS SEM LIBERDADE!
+	if technocrat_pact or (has_active_trait("future_despot") and despot_influence >= 5) or authoritarian_score >= democratic_score + 3:
+		var ruler_name: String = "Daniel Valen" if has_active_trait("future_despot") else "o Alto Diretório Tecnocrático"
 		return {
-			"id": "reborn_republic",
+			"id": "technocratic_despot",
+			"cinematic_mode": "destroyed",
+			"title": "A PAX TECNOCRÁTICA",
+			"subtitle": "Um mundo sem guerras, ordenado com mão de ferro — e sem liberdade.",
+			"color": Color(0.98, 0.68, 0.22),
+			"sky_tint": Color(0.72, 0.48, 0.28),
+			"summary": "Sob o comando carismático e implacável de %s, a Arca #04 ergueu uma tecnocracia perfeita. Nenhuma guerra eclodiu novamente — porque ninguém mais tem permissão para discordar." % ruler_name,
+			"acts": [
+				{
+					"tag": "ATO I — A MARCHA DA ORDEM",
+					"title": "O PROFETA DO NOVO MUNDO",
+					"art": "despot_march",
+					"text": "Os portões abriram sob disciplina absoluta. %s discursou no alto da rampa prometendo que o caos das ogivas não coordenadas jamais se repetiria — desde que todos obedecessem a uma única mente." % ruler_name
+				},
+				{
+					"tag": "ATO II — CIDADES DE VIDRO E FERRO",
+					"title": "EFICIÊNCIA ACIMA DE TUDO",
+					"art": "techno_citadel",
+					"text": "Em cinco anos, usinas limpas, fazendas hidropônicas e câmeras biométricas dominavam o vale. Ninguém passava fome. Nenhum partido brigava. A política antiga fora declarada crime."
+				},
+				{
+					"tag": "ATO III — O SILÊNCIO DOS ARTISTAS",
+					"title": "O PREÇO DA PAZ PERFEITA",
+					"art": "surveillance_eye",
+					"text": "Livros críticos foram selados nos arquivos. Quem questionava o racionamento ou o culto ao líder desaparecia em 'reeducação técnica'. A paz era real — mas respirava atrás de cercas."
+				},
+				{
+					"tag": "ATO IV — PAX TECNOCRÁTICA",
+					"title": "UM MUNDO SEM GUERRAS, SEM LIBERDADE",
+					"art": "despot_throne",
+					"text": "Olhando da torre central sobre a metrópole silenciosa, você sabe que salvou a espécie humana da extinção. Só não tem mais certeza se salvou o que fazia valer a pena estar vivo."
+				}
+			]
+		}
+
+	# 5) FUTURO DE ESPERANÇA E PAZ — MAS PAZ ATÉ QUANDO?
+	if peace_charter or (democratic_score > authoritarian_score and morale >= 46 and alive >= 4):
+		return {
+			"id": "fragile_peace",
 			"cinematic_mode": "hope_dawn",
-			"title": "A LUZ QUE ACALMOU A SOMBRA",
-			"subtitle": "Final Raro — A compaixão salvou a Arca do impossível.",
-			"color": Color(0.58, 0.92, 0.98),
-			"sky_tint": Color(0.94, 0.90, 0.82),
-			"summary": "Mesmo quando algo inexplicável despertou na escuridão do bunker, a inocência da criança que você salvou nos trilhos guiou a presença para a paz. A rampa desce sob um amanhecer silencioso."
-		}
-	if has_active_trait("spy") and spies_exposed == 0 and political_stability < 40:
-		return {
-			"id": "spy_coup",
-			"cinematic_mode": "destroyed",
-			"title": "GOLPE DOS INFILTRADOS",
-			"subtitle": "Você sobreviveu às bombas, mas perdeu o comando.",
-			"color": Color(0.92, 0.52, 0.25),
-			"sky_tint": Color(0.48, 0.34, 0.26),
-			"summary": "Espiões tomaram a Sala de Comando antes da abertura. A rampa da Arca baixa diante de um horizonte devastado sob uma nova bandeira."
-		}
-	if authoritarian_score > democratic_score + 1:
-		return {
-			"id": "police_state",
-			"cinematic_mode": "destroyed",
-			"title": "ESTADO POLICIAL DAS CINZAS",
-			"subtitle": "Um mundo destruído governado pela força e vigilância.",
-			"color": Color(0.84, 0.72, 0.32),
-			"sky_tint": Color(0.52, 0.46, 0.40),
-			"summary": "A Arca resistiu sob toques de recolher e censura. Ao pisar fora da rampa blindada diante das ruínas fumegantes, os sobreviventes carregam as cicatrizes do regime."
-		}
-	if (has_profession("nuclear_scientist") or has_profession("computer_scientist")) and has_profession("artist") and morale >= 52:
-		return {
-			"id": "reborn_republic",
-			"cinematic_mode": "hope_dawn",
-			"title": "NOVO AMANHECER",
-			"subtitle": "Um mundo ferido, mas com esperança real de renascer.",
-			"color": Color(0.38, 0.92, 0.74),
+			"title": "NOVO AMANHECER — PAZ ATÉ QUANDO?",
+			"subtitle": "Um mundo livre renasce das ruínas... mas por quanto tempo lembrará o preço?",
+			"color": Color(0.38, 0.94, 0.76),
 			"sky_tint": Color(0.94, 0.86, 0.74),
-			"summary": "Equilibrando técnica, medicina e humanidade, sua pequena Arca atravessou a tempestade. Entre as ruínas ao longe, o sol rompe as nuvens de cinza — a humanidade tem uma segunda chance."
+			"summary": "Unindo ciência, arte e escolhas democráticas nos 12 ciclos, os %d sobreviventes da Arca #04 restauraram uma comunidade livre e pacífica. O sol voltou a brilhar — mas as sementes da ambição humana nunca morrem de todo." % alive,
+			"acts": [
+				{
+					"tag": "ATO I — O SOL ROMPE AS CINZAS",
+					"title": "PRIMEIRO RESPIRAR EM LIBERDADE",
+					"art": "dawn_child",
+					"text": "A rampa desceu diante de um amanhecer dourado. Sem ditadores nem toque de recolher, os %d sobreviventes se abraçaram sob o céu aberto — exaustos, feridos, mas ainda humanos." % alive
+				},
+				{
+					"tag": "ATO II — A CARTA DA ARCA #04",
+					"title": "RECONSTRUINDO EM COMUM",
+					"art": "city_reborn",
+					"text": "Cientistas reergueram energia limpa, agrônomos fizeram o solo brotar e artistas mantiveram viva a memória do colapso. Outras duas Arcas se uniram em uma república livre e sem fronteiras armadas."
+				},
+				{
+					"tag": "ATO III — AS PRIMEIRAS FISSURAS",
+					"title": "A MEMÓRIA É CURTA",
+					"art": "horizon_gold",
+					"text": "Vinte anos depois, as cidades cresceram e a escassez deu lugar a novas disputas por território, influência e poder. Os jovens que não ouviram as sirenes já discutiam fronteiras outra vez."
+				},
+				{
+					"tag": "ATO IV — A PERGUNTA ETERNA",
+					"title": "PAZ... MAS ATÉ QUANDO?",
+					"art": "fragile_question",
+					"text": "Você deu ao mundo uma segunda chance real de paz e liberdade. Olhando os primeiros muros sendo erguidos no horizonte distante, uma única dúvida ecoa: até quando a humanidade lembrará o que quase perdeu?"
+				}
+			]
 		}
+
+	# 6) SOBREVIVENTES DAS CINZAS (final intermediário realista)
 	return {
 		"id": "ash_survivors",
 		"cinematic_mode": "hope_dawn",
 		"title": "SOBREVIVENTES DAS CINZAS",
-		"subtitle": "O mundo está em ruínas, mas a chama ainda vive.",
+		"subtitle": "Escolhas imperfeitas salvaram o abrigo — agora começa a verdadeira prova.",
 		"color": Color(0.68, 0.84, 0.96),
 		"sky_tint": Color(0.76, 0.78, 0.80),
-		"summary": "Entre dilemas morais, perdas e alianças imperfeitas, vocês resistiram até a abertura da Arca. A rampa toca o solo cinzento do Novo Mundo."
+		"summary": "Entre concessões difíceis, crises técnicas e perdas ao longo dos 12 ciclos, %d sobreviventes conseguiram alcançar o dia da abertura. O futuro lá fora não é utopia nem condenação — é uma folha em branco manchada de cinza." % alive,
+		"acts": [
+			{
+				"tag": "ATO I — FORA DO SUBTERRÂNEO",
+				"title": "O PESO DOS 12 CICLOS",
+				"art": "ruined_sky",
+				"text": "A porta blindada rangeu pela última vez. Os %d sobreviventes saíram piscando contra a claridade cinzenta, carregando cicatrizes de cada decisão tomada no escuro." % alive
+			},
+			{
+				"tag": "ATO II — ACAMPAMENTO PROVISÓRIO",
+				"title": "ALIANÇAS IMPERFEITAS",
+				"art": "city_reborn",
+				"text": "Sem recursos sobrando e com facções desconfiadas, cada dia fora da Arca exige negociação dura. Não há heróis perfeitos aqui — apenas gente teimando em não desaparecer."
+			},
+			{
+				"tag": "ATO III — NOVAS GERACÕES",
+				"title": "ENTRE A ESPERANÇA E O MEDO",
+				"art": "horizon_gold",
+				"text": "Pequenas hortas brotam entre vigas retorcidas enquanto sentinelas vigiam a estrada. O mundo novo nasce dividido entre quem sonha em cooperar e quem só confia em muros altos."
+			},
+			{
+				"tag": "ATO IV — AMANHÃ INCERTO",
+				"title": "A CHAMA AINDA RESISTE",
+				"art": "fragile_question",
+				"text": "Você os trouxe vivos através das 36 estações e dos 12 ciclos. O que eles farão com a segunda chance nas cinzas... já não depende mais do operador do vagão."
+			}
+		]
 	}
