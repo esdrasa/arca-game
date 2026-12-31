@@ -58,7 +58,12 @@ static func create_station_stops() -> Array[Dictionary]:
 				(stop["people"] as Array).append(all_people[p_idx])
 				p_idx += 1
 		if (stop["people"] as Array).is_empty() and not all_people.is_empty():
-			(stop["people"] as Array).append(all_people[st % all_people.size()])
+			# Nunca repete a família única (Pai & Criança) em fallback!
+			var fb_idx: int = st % all_people.size()
+			var fb_res: ResidentData = all_people[fb_idx]
+			if fb_res.is_pair or fb_res.id == "marcos_sofia":
+				fb_res = all_people[(fb_idx + 1) % all_people.size()]
+			(stop["people"] as Array).append(fb_res)
 
 		stops.append(stop)
 	return stops
@@ -72,7 +77,7 @@ static func create_mvp_candidates() -> Array[ResidentData]:
 	var extras: Array[ResidentData] = _build_extra_station_survivors(rng)
 	for e: ResidentData in extras:
 		pool.append(e)
-	var procedural: Array[ResidentData] = _build_procedural_civilians(rng, 20)
+	var procedural: Array[ResidentData] = _build_procedural_civilians(rng, 28)
 	for pr: ResidentData in procedural:
 		pool.append(pr)
 
@@ -117,7 +122,7 @@ static func create_mvp_candidates() -> Array[ResidentData]:
 	for r: ResidentData in early_slice:
 		queue.append(r)
 	for r: ResidentData in tail_slice:
-		if queue.size() < 48:
+		if queue.size() < 64:
 			queue.append(r)
 
 	_inject_random_threats(queue, rng)

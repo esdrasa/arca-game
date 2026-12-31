@@ -1,7 +1,7 @@
 extends Control
 
-## Intro Narrativa Pré-Apocalíptica — PORT VERTICAL MOBILE (720x1280)
-## Metade superior: arte narrativa em dithering retrô; metade inferior: terminal militar CRT.
+## Intro Narrativa Pré-Apocalíptica — FULLSCREEN MOBILE (720x1560)
+## Metade superior: arte narrativa em dithering retrô; metade inferior: terminal militar CRT com fontes grandes.
 
 const DITHER_SHADER_PATH: String = "res://shaders/dither_retro.gdshader"
 
@@ -86,67 +86,68 @@ func _build_dithered_backdrop() -> void:
 	add_child(_vp_container)
 
 	_viewport = SubViewport.new()
-	_viewport.size = Vector2i(720, 1280)
+	_viewport.size = Vector2i(720, 1560)
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_vp_container.add_child(_viewport)
 
 	_art_canvas = Control.new()
-	_art_canvas.size = Vector2(720, 1280)
+	_art_canvas.size = Vector2(720, 1560)
 	_art_canvas.draw.connect(_draw_lore_artwork)
 	_viewport.add_child(_art_canvas)
 
 
 func _build_ui() -> void:
-	var top_strip := SkeuoUI.make_panel(Vector2(0, 0), Vector2(720, 58), "riveted", Color(0.90, 0.88, 0.86))
+	var top_strip := SkeuoUI.make_panel(Vector2(0, 0), Vector2(720, 92), "riveted", Color(0.90, 0.88, 0.86))
 	add_child(top_strip)
-	add_child(SkeuoUI.make_hazard_strip(Vector2(0, 54), Vector2(720, 6), 0.82))
+	add_child(SkeuoUI.make_hazard_strip(Vector2(0, 88), Vector2(720, 6), 0.82))
 
 	_tag_lbl = Label.new()
-	_tag_lbl.position = Vector2(18, 16)
-	_tag_lbl.size = Vector2(510, 26)
-	_tag_lbl.add_theme_font_size_override("font_size", 14)
+	_tag_lbl.position = Vector2(18, 38)
+	_tag_lbl.size = Vector2(512, 34)
+	_tag_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_tag_lbl.add_theme_font_size_override("font_size", 17)
 	_tag_lbl.add_theme_color_override("font_color", Color(0.98, 0.72, 0.28))
 	_tag_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.02, 0.9))
 	_tag_lbl.add_theme_constant_override("outline_size", 2)
 	add_child(_tag_lbl)
 
-	_btn_skip = SkeuoUI.make_button("PULAR >>", Vector2(548, 10), Vector2(156, 38), "steel", Color(0.92, 0.94, 0.90), 14)
+	_btn_skip = SkeuoUI.make_button("PULAR >>", Vector2(544, 34), Vector2(160, 44), "steel", Color(0.92, 0.94, 0.90), 17)
 	_btn_skip.pressed.connect(_enter_phase1)
 	add_child(_btn_skip)
 
-	# Caixa narrativa inferior vertical em aço rebitado + CRT!
-	var box := SkeuoUI.make_panel(Vector2(18, 724), Vector2(684, 536), "riveted")
+	# Caixa narrativa inferior vertical em aço rebitado + CRT (720x1560)
+	var box := SkeuoUI.make_panel(Vector2(16, 876), Vector2(688, 666), "riveted")
 	add_child(box)
-	box.add_child(SkeuoUI.make_hazard_strip(Vector2(14, 8), Vector2(656, 7), 0.82))
+	box.add_child(SkeuoUI.make_hazard_strip(Vector2(14, 8), Vector2(660, 7), 0.82))
 
-	var crt := SkeuoUI.make_panel(Vector2(20, 24), Vector2(644, 380), "crt_green")
+	var crt := SkeuoUI.make_panel(Vector2(20, 26), Vector2(648, 496), "crt_green")
 	box.add_child(crt)
 
 	_title_lbl = Label.new()
-	_title_lbl.position = Vector2(20, 18)
-	_title_lbl.size = Vector2(604, 62)
+	_title_lbl.position = Vector2(20, 20)
+	_title_lbl.size = Vector2(608, 74)
 	_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_title_lbl.add_theme_font_size_override("font_size", 26)
+	_title_lbl.add_theme_font_size_override("font_size", 30)
 	_title_lbl.add_theme_color_override("font_color", Color(0.98, 0.82, 0.34))
 	crt.add_child(_title_lbl)
 
 	_body_lbl = RichTextLabel.new()
-	_body_lbl.position = Vector2(20, 88)
-	_body_lbl.size = Vector2(604, 242)
+	_body_lbl.position = Vector2(20, 102)
+	_body_lbl.size = Vector2(608, 336)
 	_body_lbl.bbcode_enabled = true
-	_body_lbl.add_theme_font_size_override("normal_font_size", 20)
-	_body_lbl.add_theme_color_override("default_color", Color(0.76, 0.98, 0.80))
+	_body_lbl.add_theme_font_size_override("normal_font_size", 24)
+	_body_lbl.add_theme_color_override("default_color", Color(0.78, 0.98, 0.82))
 	crt.add_child(_body_lbl)
 
 	_dots_lbl = Label.new()
-	_dots_lbl.position = Vector2(20, 340)
-	_dots_lbl.size = Vector2(604, 26)
+	_dots_lbl.position = Vector2(20, 450)
+	_dots_lbl.size = Vector2(608, 30)
 	_dots_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_dots_lbl.add_theme_font_size_override("font_size", 14)
+	_dots_lbl.add_theme_font_size_override("font_size", 17)
 	_dots_lbl.add_theme_color_override("font_color", Color(0.68, 0.84, 0.72))
 	crt.add_child(_dots_lbl)
 
-	_btn_next = SkeuoUI.make_button("PRÓXIMO REGISTRO ->", Vector2(24, 424), Vector2(636, 86), "amber", Color(1.0, 0.96, 0.84), 20)
+	_btn_next = SkeuoUI.make_button("PRÓXIMO REGISTRO ->", Vector2(24, 544), Vector2(640, 98), "amber", Color(1.0, 0.96, 0.84), 23)
 	_btn_next.pressed.connect(_advance_slide)
 	box.add_child(_btn_next)
 
@@ -162,10 +163,10 @@ func _apply_slide(idx: int) -> void:
 
 	if idx == SLIDES.size() - 1:
 		_btn_next.text = "ASSUMIR O VAGÃO (36 ESTAÇÕES) ->"
-		SkeuoUI.style_button(_btn_next, "green", Color(0.94, 1.0, 0.96), 20)
+		SkeuoUI.style_button(_btn_next, "green", Color(0.94, 1.0, 0.96), 22)
 	else:
 		_btn_next.text = "PRÓXIMO REGISTRO ->"
-		SkeuoUI.style_button(_btn_next, "amber", Color(1.0, 0.96, 0.84), 20)
+		SkeuoUI.style_button(_btn_next, "amber", Color(1.0, 0.96, 0.84), 23)
 
 	if idx == 0:
 		AudioManager.play_siren_pulse()
@@ -216,10 +217,10 @@ func _process(delta: float) -> void:
 func _draw_lore_artwork() -> void:
 	var c: Control = _art_canvas
 	var w: float = 720.0
-	var h: float = 724.0
+	var h: float = 876.0
 	var sh := Vector2(_rng.randf_range(-_shake, _shake), _rng.randf_range(-_shake, _shake))
 
-	c.draw_rect(Rect2(0, 0, w, 1280.0), Color(0.04, 0.04, 0.045))
+	c.draw_rect(Rect2(0, 0, w, 1560.0), Color(0.04, 0.04, 0.045))
 
 	match _slide_idx:
 		0:
@@ -231,23 +232,23 @@ func _draw_lore_artwork() -> void:
 		_:
 			_draw_scene_36_stations_mission(c, w, h, sh)
 
-	for i in range(36):
+	for i in range(42):
 		var ax: float = fmod(float(i) * 71.0 + sin(_time + float(i)) * 18.0, w)
 		var ay: float = fmod(float(i) * 53.0 + _time * (34.0 + float(i % 4) * 14.0), h)
 		c.draw_rect(Rect2(ax, ay, 3, 3), Color(0.76, 0.70, 0.60, 0.28))
 
 	if _flash_alpha > 0.01:
-		c.draw_rect(Rect2(0, 0, w, 1280.0), Color(1.0, 0.88, 0.68, _flash_alpha))
+		c.draw_rect(Rect2(0, 0, w, 1560.0), Color(1.0, 0.88, 0.68, _flash_alpha))
 
 
 func _draw_scene_uncoordinated_strikes(c: Control, w: float, h: float, sh: Vector2) -> void:
-	c.draw_rect(Rect2(0, 58, w, h - 58), Color(0.14, 0.11, 0.10))
-	c.draw_rect(Rect2(0, 310, w, h - 310), Color(0.24, 0.14, 0.09))
+	c.draw_rect(Rect2(0, 92, w, h - 92), Color(0.14, 0.11, 0.10))
+	c.draw_rect(Rect2(0, 380, w, h - 380), Color(0.24, 0.14, 0.09))
 
 	var blasts: Array = [
-		[165.0, 420.0, 0.0, 74.0],
-		[415.0, 380.0, 1.8, 96.0],
-		[595.0, 445.0, 3.1, 62.0]
+		[165.0, 500.0, 0.0, 86.0],
+		[415.0, 450.0, 1.8, 110.0],
+		[595.0, 530.0, 3.1, 74.0]
 	]
 	for b in blasts:
 		var bx: float = float(b[0]) + sh.x
@@ -255,66 +256,66 @@ func _draw_scene_uncoordinated_strikes(c: Control, w: float, h: float, sh: Vecto
 		var pulse: float = 0.5 + 0.5 * sin(_time * 2.4 + float(b[2]))
 		var rad: float = float(b[3])
 		c.draw_circle(Vector2(bx, by), rad * 1.45, Color(0.95, 0.42, 0.14, 0.18 + 0.12 * pulse))
-		c.draw_rect(Rect2(bx - 16, by, 32, 260), Color(0.26, 0.18, 0.14, 0.85))
-		c.draw_circle(Vector2(bx, by - 12), rad * 0.72, Color(0.32, 0.22, 0.18, 0.90))
+		c.draw_rect(Rect2(bx - 18, by, 36, 320), Color(0.26, 0.18, 0.14, 0.85))
+		c.draw_circle(Vector2(bx, by - 14), rad * 0.72, Color(0.32, 0.22, 0.18, 0.90))
 		c.draw_circle(Vector2(bx, by - 6), rad * 0.42, Color(0.96, 0.62, 0.22, 0.45 + 0.25 * pulse))
 
 	for i in range(18):
 		var bw: float = 34.0 + float((i * 23) % 38)
-		var bh: float = 110.0 + float((i * 59) % 190)
+		var bh: float = 130.0 + float((i * 59) % 230)
 		var bx: float = float(i) * 44.0 - 8.0 + sh.x
 		c.draw_rect(Rect2(bx, h - bh + sh.y, bw, bh), Color(0.05, 0.05, 0.055))
 
 
 func _draw_scene_city_ark_attacked(c: Control, w: float, h: float, sh: Vector2) -> void:
-	c.draw_rect(Rect2(0, 58, w, h - 58), Color(0.09, 0.07, 0.065))
+	c.draw_rect(Rect2(0, 92, w, h - 92), Color(0.09, 0.07, 0.065))
 	var fire_p: float = 0.5 + 0.5 * sin(_time * 7.0)
-	c.draw_circle(Vector2(360, 380) + sh, 240.0, Color(0.90, 0.30, 0.10, 0.22 + 0.12 * fire_p))
-	c.draw_rect(Rect2(90 + sh.x, 220 + sh.y, 540, 340), Color(0.14, 0.14, 0.145))
-	c.draw_rect(Rect2(90 + sh.x, 220 + sh.y, 540, 340), Color(0.32, 0.26, 0.22), false, 4.0)
-	c.draw_line(Vector2(300, 220) + sh, Vector2(355, 345) + sh, Color(0.98, 0.44, 0.14), 8.0)
-	c.draw_line(Vector2(355, 345) + sh, Vector2(325, 480) + sh, Color(0.98, 0.32, 0.10), 6.0)
-	c.draw_line(Vector2(355, 345) + sh, Vector2(445, 420) + sh, Color(0.96, 0.52, 0.16), 5.0)
-	c.draw_rect(Rect2(40 + sh.x, 560 + sh.y, 190, 82), Color(0.24, 0.12, 0.10))
-	c.draw_rect(Rect2(250 + sh.x, 585 + sh.y, 200, 74), Color(0.18, 0.14, 0.13))
-	c.draw_rect(Rect2(476 + sh.x, 566 + sh.y, 210, 82), Color(0.38, 0.12, 0.10))
-	c.draw_rect(Rect2(678 + sh.x, 592 + sh.y, 12, 18), Color(0.98, 0.80, 0.32))
+	c.draw_circle(Vector2(360, 460) + sh, 270.0, Color(0.90, 0.30, 0.10, 0.22 + 0.12 * fire_p))
+	c.draw_rect(Rect2(90 + sh.x, 260 + sh.y, 540, 390), Color(0.14, 0.14, 0.145))
+	c.draw_rect(Rect2(90 + sh.x, 260 + sh.y, 540, 390), Color(0.32, 0.26, 0.22), false, 4.0)
+	c.draw_line(Vector2(300, 260) + sh, Vector2(355, 405) + sh, Color(0.98, 0.44, 0.14), 9.0)
+	c.draw_line(Vector2(355, 405) + sh, Vector2(325, 560) + sh, Color(0.98, 0.32, 0.10), 7.0)
+	c.draw_line(Vector2(355, 405) + sh, Vector2(445, 490) + sh, Color(0.96, 0.52, 0.16), 6.0)
+	c.draw_rect(Rect2(40 + sh.x, 660 + sh.y, 190, 92), Color(0.24, 0.12, 0.10))
+	c.draw_rect(Rect2(250 + sh.x, 685 + sh.y, 200, 84), Color(0.18, 0.14, 0.13))
+	c.draw_rect(Rect2(476 + sh.x, 666 + sh.y, 210, 92), Color(0.38, 0.12, 0.10))
+	c.draw_rect(Rect2(678 + sh.x, 696 + sh.y, 12, 20), Color(0.98, 0.80, 0.32))
 
 
 func _draw_scene_damaged_intel_wagon(c: Control, w: float, h: float, sh: Vector2) -> void:
-	c.draw_rect(Rect2(0, 58, w, h - 58), Color(0.055, 0.06, 0.06))
-	c.draw_rect(Rect2(36, 120, 648, 540), Color(0.10, 0.105, 0.11))
-	c.draw_rect(Rect2(36, 120, 648, 540), Color(0.28, 0.22, 0.18), false, 3.0)
-	var tx: float = 110.0
-	var ty: float = 164.0
-	c.draw_rect(Rect2(tx, ty, 500, 230), Color(0.04, 0.07, 0.06))
-	c.draw_rect(Rect2(tx, ty, 500, 230), Color(0.26, 0.48, 0.34), false, 3.0)
+	c.draw_rect(Rect2(0, 92, w, h - 92), Color(0.055, 0.06, 0.06))
+	c.draw_rect(Rect2(36, 150, 648, 640), Color(0.10, 0.105, 0.11))
+	c.draw_rect(Rect2(36, 150, 648, 640), Color(0.28, 0.22, 0.18), false, 3.0)
+	var tx: float = 100.0
+	var ty: float = 200.0
+	c.draw_rect(Rect2(tx, ty, 520, 270), Color(0.04, 0.07, 0.06))
+	c.draw_rect(Rect2(tx, ty, 520, 270), Color(0.26, 0.48, 0.34), false, 3.0)
 	for row in range(7):
-		var bw: float = 160.0 + float((row * 53) % 260)
+		var bw: float = 170.0 + float((row * 53) % 280)
 		var flick: float = 0.65 if sin(_time * 9.0 + float(row)) > -0.3 else 0.15
-		c.draw_rect(Rect2(tx + 24, ty + 24 + row * 28, bw, 11), Color(0.32, 0.86, 0.50, flick))
+		c.draw_rect(Rect2(tx + 24, ty + 28 + row * 32, bw, 13), Color(0.32, 0.86, 0.50, flick))
 	if sin(_time * 17.0) > 0.45:
-		c.draw_circle(Vector2(tx + 478, ty + 196), 20.0, Color(0.98, 0.82, 0.32, 0.78))
-	c.draw_circle(Vector2(360, 480), 50.0, Color(0.04, 0.045, 0.05))
-	c.draw_rect(Rect2(260, 530, 200, 190), Color(0.05, 0.055, 0.06))
-	c.draw_rect(Rect2(300, 578, 32, 14), Color(0.86, 0.64, 0.22))
+		c.draw_circle(Vector2(tx + 498, ty + 230), 22.0, Color(0.98, 0.82, 0.32, 0.78))
+	c.draw_circle(Vector2(360, 560), 58.0, Color(0.04, 0.045, 0.05))
+	c.draw_rect(Rect2(246, 618, 228, 240), Color(0.05, 0.055, 0.06))
+	c.draw_rect(Rect2(296, 672, 36, 16), Color(0.86, 0.64, 0.22))
 
 
 func _draw_scene_36_stations_mission(c: Control, w: float, h: float, sh: Vector2) -> void:
-	c.draw_rect(Rect2(0, 58, w, h - 58), Color(0.05, 0.055, 0.055))
-	var track_y: float = 390.0
-	c.draw_line(Vector2(44, track_y), Vector2(676, track_y), Color(0.46, 0.40, 0.32), 5.0)
+	c.draw_rect(Rect2(0, 92, w, h - 92), Color(0.05, 0.055, 0.055))
+	var track_y: float = 480.0
+	c.draw_line(Vector2(44, track_y), Vector2(676, track_y), Color(0.46, 0.40, 0.32), 6.0)
 	for i in range(36):
 		var sx: float = lerpf(56.0, 570.0, float(i) / 35.0)
 		var lit: bool = i <= int(fmod(_time * 8.5, 37.0))
 		var col: Color = Color(0.96, 0.68, 0.22) if lit else Color(0.24, 0.26, 0.26)
-		c.draw_circle(Vector2(sx, track_y), 5.5 if lit else 3.5, col)
+		c.draw_circle(Vector2(sx, track_y), 6.0 if lit else 3.8, col)
 		if i % 6 == 0:
-			c.draw_line(Vector2(sx, track_y - 26), Vector2(sx, track_y + 26), Color(0.28, 0.26, 0.22), 2.0)
+			c.draw_line(Vector2(sx, track_y - 30), Vector2(sx, track_y + 30), Color(0.28, 0.26, 0.22), 2.5)
 
 	var cart_x: float = lerpf(56.0, 540.0, fmod(_time * 0.18, 1.0))
-	c.draw_rect(Rect2(cart_x - 32, track_y - 30, 64, 22), Color(0.48, 0.14, 0.12))
-	c.draw_rect(Rect2(cart_x - 32, track_y - 30, 64, 22), Color(0.86, 0.68, 0.30), false, 2.0)
+	c.draw_rect(Rect2(cart_x - 36, track_y - 34, 72, 26), Color(0.48, 0.14, 0.12))
+	c.draw_rect(Rect2(cart_x - 36, track_y - 34, 72, 26), Color(0.86, 0.68, 0.30), false, 2.5)
 
-	c.draw_rect(Rect2(594, track_y - 58, 94, 116), Color(0.14, 0.18, 0.16))
-	c.draw_rect(Rect2(594, track_y - 58, 94, 116), Color(0.36, 0.88, 0.56), false, 3.0)
+	c.draw_rect(Rect2(592, track_y - 66, 98, 132), Color(0.14, 0.18, 0.16))
+	c.draw_rect(Rect2(592, track_y - 66, 98, 132), Color(0.36, 0.88, 0.56), false, 3.5)

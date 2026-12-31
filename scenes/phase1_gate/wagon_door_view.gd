@@ -3,18 +3,30 @@ extends Control
 
 ## Janela do Vagão da Arca #04 em estilo PS1/PS2 Skeuomórfico ("Last Route" + "Quarantine Zone"):
 ## - Fundo fotográfico sombrio das estações + dithering retrô Bayer 4x4
-## - Personagens PS2 foto-texturizados em PNG transparente com passo animado e sintomas faciais
-## - Portas duplas ("French Doors") com textura real de aço vermelho enferrujado e vidros translúcidos
-## - Medidor Geiger analógico âmbar retroiluminado (estilo Ashdown VU) com agulha física real!
+## - Personagens PS2 com rig articulado de pernas/braços/cabeça (GateCharacterRig)
+## - Ameaças (Cachorro, Rato e Maníaco) com TROCA REAL DE 3 SPRITES DE ATAQUE (boca aberta, salto, golpe!)
+## - Portas duplas ("French Doors") + Medidor Geiger analógico VU + fala da criança atrás do vidro!
 
 const DITHER_SHADER_PATH: String = "res://shaders/dither_retro.gdshader"
 const STATION_BG_PATHS: Array[String] = [
 	"res://assets/textures/stations/station_tunnel_industrial.jpg",
 	"res://assets/textures/stations/station_bunker_corridor.jpg"
 ]
-const MANIAC_TEX_PATH: String = "res://assets/textures/chars/threat_maniac.png"
-const RAD_DOG_TEX_PATH: String = "res://assets/textures/chars/threat_rad_dog.png"
-const RAD_RAT_TEX_PATH: String = "res://assets/textures/chars/threat_rad_rat.png"
+const MANIAC_FRAME_PATHS: Array[String] = [
+	"res://assets/textures/chars/threat_maniac.png",
+	"res://assets/textures/chars/threat_maniac_f2.png",
+	"res://assets/textures/chars/threat_maniac_f3.png"
+]
+const RAD_DOG_FRAME_PATHS: Array[String] = [
+	"res://assets/textures/chars/threat_rad_dog.png",
+	"res://assets/textures/chars/threat_rad_dog_f2.png",
+	"res://assets/textures/chars/threat_rad_dog_f3.png"
+]
+const RAD_RAT_FRAME_PATHS: Array[String] = [
+	"res://assets/textures/chars/threat_rad_rat.png",
+	"res://assets/textures/chars/threat_rad_rat_f2.png",
+	"res://assets/textures/chars/threat_rad_rat_f3.png"
+]
 
 var resident: ResidentData
 var urgency: float = 0.0
@@ -25,9 +37,9 @@ var _door_right_tex: Texture2D
 var _steel_tex: Texture2D
 var _hazard_tex: Texture2D
 var _vu_geiger_tex: Texture2D
-var _maniac_tex: Texture2D
-var _rad_dog_tex: Texture2D
-var _rad_rat_tex: Texture2D
+var _maniac_frames: Array[Texture2D] = []
+var _rad_dog_frames: Array[Texture2D] = []
+var _rad_rat_frames: Array[Texture2D] = []
 var _led_red_on: Texture2D
 var _led_amber_on: Texture2D
 var _current_bg_idx: int = 0
@@ -69,6 +81,7 @@ var _stamp_label: Label
 var _geiger_readout_lbl: Label
 var _drive_status_lbl: Label
 var _inspect_hint_lbl: Label
+var _child_plea_lbl: Label
 
 var _rush_kind: String = ""
 var _rush_progress: float = 0.0
@@ -85,6 +98,15 @@ func _ready() -> void:
 	_build_smooth_overlays()
 
 
+func _load_frame_set(paths: Array[String], target: Array[Texture2D]) -> void:
+	target.clear()
+	for p: String in paths:
+		if ResourceLoader.exists(p):
+			var tex := load(p) as Texture2D
+			if tex != null:
+				target.append(tex)
+
+
 func _load_textures() -> void:
 	_station_textures.clear()
 	for p: String in STATION_BG_PATHS:
@@ -99,12 +121,9 @@ func _load_textures() -> void:
 	_vu_geiger_tex = SkeuoUI.tex("tex_vu_geiger_face.png")
 	_led_red_on = SkeuoUI.tex("led_red_on.png")
 	_led_amber_on = SkeuoUI.tex("led_amber_on.png")
-	if ResourceLoader.exists(MANIAC_TEX_PATH):
-		_maniac_tex = load(MANIAC_TEX_PATH) as Texture2D
-	if ResourceLoader.exists(RAD_DOG_TEX_PATH):
-		_rad_dog_tex = load(RAD_DOG_TEX_PATH) as Texture2D
-	if ResourceLoader.exists(RAD_RAT_TEX_PATH):
-		_rad_rat_tex = load(RAD_RAT_TEX_PATH) as Texture2D
+	_load_frame_set(MANIAC_FRAME_PATHS, _maniac_frames)
+	_load_frame_set(RAD_DOG_FRAME_PATHS, _rad_dog_frames)
+	_load_frame_set(RAD_RAT_FRAME_PATHS, _rad_rat_frames)
 
 
 func _build_layered_viewport() -> void:
@@ -125,7 +144,7 @@ func _build_layered_viewport() -> void:
 	add_child(_vp_container)
 
 	_viewport = SubViewport.new()
-	_viewport.size = Vector2i(676, 390)
+	_viewport.size = Vector2i(696, 536)
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_vp_container.add_child(_viewport)
 
@@ -133,7 +152,7 @@ func _build_layered_viewport() -> void:
 	_viewport.add_child(_world_container)
 
 	_scene_root = Control.new()
-	_scene_root.size = Vector2(676, 390)
+	_scene_root.size = Vector2(696, 536)
 	_scene_root.draw.connect(_draw_station_background)
 	_world_container.add_child(_scene_root)
 
@@ -141,7 +160,7 @@ func _build_layered_viewport() -> void:
 	_world_container.add_child(_char_rig)
 
 	_door_overlay = Control.new()
-	_door_overlay.size = Vector2(676, 390)
+	_door_overlay.size = Vector2(696, 536)
 	_door_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_door_overlay.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	_door_overlay.draw.connect(_draw_wagon_door_and_frame)
@@ -149,7 +168,7 @@ func _build_layered_viewport() -> void:
 
 
 func _build_smooth_overlays() -> void:
-	_stamp_box = SkeuoUI.make_panel(Vector2(150, 160), Vector2(376, 62), "crt_amber")
+	_stamp_box = SkeuoUI.make_panel(Vector2(140, 220), Vector2(416, 68), "crt_amber")
 	_stamp_box.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_stamp_box.visible = false
 	add_child(_stamp_box)
@@ -159,26 +178,26 @@ func _build_smooth_overlays() -> void:
 	_stamp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_stamp_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_stamp_label.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_stamp_label.add_theme_font_size_override("font_size", 26)
+	_stamp_label.add_theme_font_size_override("font_size", 28)
 	_stamp_label.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.02, 0.92))
 	_stamp_label.add_theme_constant_override("outline_size", 3)
 	_stamp_box.add_child(_stamp_label)
 
 	_geiger_readout_lbl = Label.new()
-	_geiger_readout_lbl.position = Vector2(180, 424)
-	_geiger_readout_lbl.size = Vector2(332, 26)
+	_geiger_readout_lbl.position = Vector2(148, 496)
+	_geiger_readout_lbl.size = Vector2(400, 30)
 	_geiger_readout_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_geiger_readout_lbl.add_theme_font_size_override("font_size", 15)
+	_geiger_readout_lbl.add_theme_font_size_override("font_size", 19)
 	_geiger_readout_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.02, 0.95))
 	_geiger_readout_lbl.add_theme_constant_override("outline_size", 3)
 	_geiger_readout_lbl.visible = false
 	add_child(_geiger_readout_lbl)
 
 	_drive_status_lbl = Label.new()
-	_drive_status_lbl.position = Vector2(100, 28)
-	_drive_status_lbl.size = Vector2(492, 28)
+	_drive_status_lbl.position = Vector2(56, 32)
+	_drive_status_lbl.size = Vector2(584, 34)
 	_drive_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_drive_status_lbl.add_theme_font_size_override("font_size", 16)
+	_drive_status_lbl.add_theme_font_size_override("font_size", 20)
 	_drive_status_lbl.add_theme_color_override("font_color", Color(0.98, 0.78, 0.30))
 	_drive_status_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.02, 0.95))
 	_drive_status_lbl.add_theme_constant_override("outline_size", 3)
@@ -186,28 +205,42 @@ func _build_smooth_overlays() -> void:
 	add_child(_drive_status_lbl)
 
 	_inspect_hint_lbl = Label.new()
-	_inspect_hint_lbl.position = Vector2(60, 28)
-	_inspect_hint_lbl.size = Vector2(572, 24)
+	_inspect_hint_lbl.position = Vector2(36, 32)
+	_inspect_hint_lbl.size = Vector2(624, 30)
 	_inspect_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_inspect_hint_lbl.add_theme_font_size_override("font_size", 14)
+	_inspect_hint_lbl.add_theme_font_size_override("font_size", 17)
 	_inspect_hint_lbl.add_theme_color_override("font_color", Color(0.54, 0.96, 0.90))
 	_inspect_hint_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.02, 0.95))
 	_inspect_hint_lbl.add_theme_constant_override("outline_size", 3)
-	_inspect_hint_lbl.text = "🔍 ZOOM DE INSPEÇÃO — Observe olhos, pele, pescoço, suor e gola"
+	_inspect_hint_lbl.text = "🔍 ZOOM — Observe olhos, pele, pescoço, suor e gola"
 	_inspect_hint_lbl.visible = false
 	add_child(_inspect_hint_lbl)
 
 	_rush_alert_lbl = Label.new()
-	_rush_alert_lbl.position = Vector2(36, 48)
-	_rush_alert_lbl.size = Vector2(620, 48)
+	_rush_alert_lbl.position = Vector2(28, 52)
+	_rush_alert_lbl.size = Vector2(640, 66)
 	_rush_alert_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_rush_alert_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_rush_alert_lbl.add_theme_font_size_override("font_size", 19)
+	_rush_alert_lbl.add_theme_font_size_override("font_size", 23)
 	_rush_alert_lbl.add_theme_color_override("font_color", Color(1.0, 0.28, 0.22))
 	_rush_alert_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.02, 0.96))
 	_rush_alert_lbl.add_theme_constant_override("outline_size", 4)
 	_rush_alert_lbl.visible = false
 	add_child(_rush_alert_lbl)
+
+	# Legenda dramática para a voz da criança atrás do vidro ao ser rejeitada
+	_child_plea_lbl = Label.new()
+	_child_plea_lbl.position = Vector2(28, 434)
+	_child_plea_lbl.size = Vector2(640, 74)
+	_child_plea_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_child_plea_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_child_plea_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_child_plea_lbl.add_theme_font_size_override("font_size", 26)
+	_child_plea_lbl.add_theme_color_override("font_color", Color(1.0, 0.94, 0.86))
+	_child_plea_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.02, 0.98))
+	_child_plea_lbl.add_theme_constant_override("outline_size", 5)
+	_child_plea_lbl.visible = false
+	add_child(_child_plea_lbl)
 
 
 func start_rush_threat(kind: String) -> void:
@@ -219,25 +252,26 @@ func start_rush_threat(kind: String) -> void:
 	if _char_rig != null:
 		_char_rig.visible = false
 	if kind == "maniac":
-		_rush_alert_lbl.text = "⚠ MANÍACO ARMADO FORÇANDO ENTRADA! FECHE A PORTA [ESPAÇO]!"
+		_rush_alert_lbl.text = "⚠ MANÍACO ARMADO ATACANDO! FECHE A PORTA!"
 	elif kind == "rad_dog":
-		_rush_alert_lbl.text = "☢ CACHORRO RADIOATIVO ATACANDO! FECHE A PORTA [ESPAÇO]!"
+		_rush_alert_lbl.text = "☢ CACHORRO RADIOATIVO PULANDO! FECHE A PORTA!"
 	else:
-		_rush_alert_lbl.text = "☢ RATO RADIOATIVO INVADINDO! FECHE A PORTA [ESPAÇO]!"
+		_rush_alert_lbl.text = "☢ RATO RADIOATIVO INVADINDO! FECHE A PORTA!"
 	_rush_alert_lbl.visible = true
 	AudioManager.play_alert()
+	AudioManager.play_threat_snarl(kind)
 
 
 func update_rush_threat(progress: float) -> void:
 	_rush_progress = clampf(progress, 0.0, 1.0)
 	_rush_alert_lbl.modulate.a = 0.50 + 0.50 * sin(_time * 26.0)
-	_shake_amount = maxf(_shake_amount, 2.0 + _rush_progress * 7.5)
+	_shake_amount = maxf(_shake_amount, 2.0 + _rush_progress * 8.5)
 
 
 func block_rush_threat() -> void:
 	_rush_active = false
 	_rush_blocked = true
-	_rush_alert_lbl.text = "✔ PORTA BATIDA A TEMPO — INVASÃO BLOQUEADA!"
+	_rush_alert_lbl.text = "✔ PORTA BATIDA A TEMPO — BLOQUEADO!"
 	_rush_alert_lbl.add_theme_color_override("font_color", Color(0.36, 0.96, 0.52))
 	_rush_alert_lbl.modulate.a = 1.0
 	_shake_amount = 11.0
@@ -285,6 +319,8 @@ func set_resident_arriving(r: ResidentData, gate_index: int, remaining_in_queue:
 		_geiger_readout_lbl.visible = false
 	if _drive_status_lbl != null:
 		_drive_status_lbl.visible = false
+	if _child_plea_lbl != null:
+		_child_plea_lbl.visible = false
 
 	_char_rig.set_resident(r)
 	_char_rig.visible = (r != null)
@@ -323,14 +359,26 @@ func play_board_and_drive_sequence() -> void:
 	await _play_driving_between_stops(0.55)
 
 
-func play_reject_and_drive_sequence() -> void:
+func play_reject_and_drive_sequence(play_child_plea: bool = false) -> void:
 	set_inspect_zoom(false)
 	_rejected_behind_glass = true
 	_char_rig.mode = GateCharacterRig.RigMode.REJECTED_GLASS
 	_shake_amount = 9.0
 	_animate_door(0.0, 0.20)
 	AudioManager.play_door_slam()
-	await get_tree().create_timer(0.80).timeout
+
+	if play_child_plea:
+		await get_tree().create_timer(0.26).timeout
+		AudioManager.play_child_plea()
+		_child_plea_lbl.text = "\"Vai ficar tudo bem, pai?...\""
+		_child_plea_lbl.visible = true
+		_child_plea_lbl.modulate.a = 0.0
+		var tw_p := create_tween()
+		tw_p.tween_property(_child_plea_lbl, "modulate:a", 1.0, 0.35)
+		await get_tree().create_timer(2.65).timeout
+		_child_plea_lbl.visible = false
+	else:
+		await get_tree().create_timer(0.82).timeout
 
 	_rejected_behind_glass = false
 	_char_rig.visible = false
@@ -344,7 +392,7 @@ func close_doors() -> void:
 
 func _play_driving_between_stops(duration: float) -> void:
 	_is_driving = true
-	_drive_status_lbl.text = "▶ VAGÃO EM MOVIMENTO — PRÓXIMA PARADA..."
+	_drive_status_lbl.text = "▶ VAGÃO EM MOVIMENTO — PRÓXIMA ESTAÇÃO..."
 	_drive_status_lbl.visible = true
 	AudioManager.play_rail_move()
 	await get_tree().create_timer(duration).timeout
@@ -385,8 +433,8 @@ func finish_geiger_animation() -> void:
 
 func show_stamp(approved: bool) -> void:
 	var col: Color = Color(0.32, 0.96, 0.52) if approved else Color(0.98, 0.32, 0.26)
-	_stamp_box.position = Vector2(size.x * 0.22, size.y * 0.42)
-	_stamp_box.size = Vector2(size.x * 0.56, 58.0)
+	_stamp_box.position = Vector2(size.x * 0.18, size.y * 0.42)
+	_stamp_box.size = Vector2(size.x * 0.64, 66.0)
 	_stamp_label.text = "✔ EMBARCADO" if approved else "✕ PORTA FECHADA"
 	_stamp_label.add_theme_color_override("font_color", col)
 	_stamp_box.visible = true
@@ -414,7 +462,7 @@ func _process(delta: float) -> void:
 	if _shake_amount > 0.1:
 		_shake_amount = lerpf(_shake_amount, 0.0, delta * 5.0)
 	if _is_driving:
-		_drive_scroll = fmod(_drive_scroll + delta * 540.0, 676.0)
+		_drive_scroll = fmod(_drive_scroll + delta * 540.0, 696.0)
 
 	_update_character_and_camera()
 	_scene_root.queue_redraw()
@@ -426,18 +474,18 @@ func _update_character_and_camera() -> void:
 	var h: float = _scene_root.size.y
 
 	if _char_rig != null and _char_rig.visible:
-		var sc: float = lerpf(0.28, 1.12, _walk_progress)
+		var sc: float = lerpf(0.32, 1.24, _walk_progress)
 		var cx: float = w * 0.50
-		var feet_y: float = lerpf(h * 0.58, h * 1.03, _walk_progress)
+		var feet_y: float = lerpf(h * 0.58, h * 1.02, _walk_progress)
 
 		if _is_boarding:
-			sc = lerpf(1.12, 1.44, _boarding_offset)
-			cx += _boarding_offset * 330.0
+			sc = lerpf(1.24, 1.56, _boarding_offset)
+			cx += _boarding_offset * 340.0
 			feet_y += _boarding_offset * 28.0
 		elif _rejected_behind_glass:
-			cx = w * 0.34 + sin(_time * 24.0) * 2.5
+			cx = w * 0.36 + sin(_time * 24.0) * 2.5
 			feet_y = h * 0.96
-			sc = 1.04
+			sc = 1.14
 
 		_char_rig.scale = Vector2(sc, sc)
 		_char_rig.position = Vector2(cx, feet_y)
@@ -454,12 +502,11 @@ func _update_character_and_camera() -> void:
 	# Zoom cinematográfico nítido no rosto, olhos, pescoço e gola (estilo Quarantine Zone!)
 	var cam_scale: float = lerpf(1.0, 2.70, _inspect_zoom)
 	var is_pair: bool = (resident != null and resident.is_pair)
-	var focus_pt := Vector2(w * (0.42 if is_pair else 0.50), h * 0.25)
-	var target_pos: Vector2 = Vector2(w * 0.50, h * 0.52) - focus_pt * cam_scale
+	var focus_pt := Vector2(w * (0.42 if is_pair else 0.50), h * 0.24)
+	var target_pos: Vector2 = Vector2(w * 0.50, h * 0.50) - focus_pt * cam_scale
 	_world_container.scale = Vector2(cam_scale, cam_scale)
 	_world_container.position = Vector2.ZERO.lerp(target_pos, _inspect_zoom)
 
-	# Reduz dithering durante o Zoom de Rosto para deixar sardas, olhos, fios e sintomas 100% nítidos!
 	if _vp_container != null and _vp_container.material is ShaderMaterial:
 		var sm := _vp_container.material as ShaderMaterial
 		sm.set_shader_parameter("pixel_scale", lerpf(1.75, 1.0, _inspect_zoom))
@@ -485,7 +532,7 @@ func _draw_station_background() -> void:
 			for i in range(4):
 				var lx: float = fmod(float(i) * 210.0 - _drive_scroll * 1.4 + w * 2.0, w + 120.0) - 60.0
 				c.draw_rect(Rect2(lx, 40, 14, h), Color(0.04, 0.04, 0.045, 0.85))
-				c.draw_circle(Vector2(lx + 40, 120), 46.0, Color(0.98, 0.68, 0.24, 0.22))
+				c.draw_circle(Vector2(lx + 40, 140), 46.0, Color(0.98, 0.68, 0.24, 0.22))
 		else:
 			c.draw_texture_rect(tex, Rect2(-12 + sh.x, -10 + sh.y, w + 24, h + 20), false, tint)
 	else:
@@ -495,10 +542,10 @@ func _draw_station_background() -> void:
 	if not _is_driving:
 		for s_idx in range(_queue_silhouettes):
 			var side: float = -1.0 if s_idx % 2 == 0 else 1.0
-			var sx: float = w * 0.5 + side * (66.0 + float(s_idx) * 32.0) + sh.x
-			var sy: float = h * 0.60 + float(s_idx) * 8.0 + sh.y
-			var sc: float = 0.68 - float(s_idx) * 0.14
-			var sway: float = sin(_time * 2.0 + float(s_idx) * 1.7) * 2.0
+			var sx: float = w * 0.5 + side * (72.0 + float(s_idx) * 36.0) + sh.x
+			var sy: float = h * 0.60 + float(s_idx) * 10.0 + sh.y
+			var sc: float = 0.74 - float(s_idx) * 0.14
+			var sway: float = sin(_time * 2.0 + float(s_idx) * 1.7) * 2.5
 			c.draw_circle(Vector2(sx + sway, sy - 46.0 * sc), 9.5 * sc, Color(0.025, 0.03, 0.032, 0.86))
 			c.draw_rect(Rect2(sx - 12.0 * sc + sway, sy - 35.0 * sc, 24.0 * sc, 48.0 * sc), Color(0.025, 0.03, 0.032, 0.86))
 
@@ -516,48 +563,64 @@ func _draw_station_background() -> void:
 		_draw_rush_entity(c, w, h)
 
 
+func _pick_rush_frame(frames: Array[Texture2D], p: float, fps: float) -> Texture2D:
+	if frames.is_empty():
+		return null
+	if frames.size() == 1:
+		return frames[0]
+	var step: int = int(floor(_time * fps))
+	if frames.size() >= 3:
+		# Fase inicial de corrida (p < 0.56): alterna frame 0 <-> frame 1 (passada rápida!)
+		# Fase final de bote/ataque (p >= 0.56): alterna rápido para frame 2 (BOCA ESCANCARADA / SALTO / GOLPE!)
+		if p < 0.56:
+			return frames[step % 2]
+		else:
+			return frames[2] if (step % 3 != 0) else frames[1]
+	return frames[step % frames.size()]
+
+
 func _draw_rush_entity(c: Control, w: float, h: float) -> void:
 	var p: float = _rush_progress
 	var ap: float = pow(p, 1.32)
-	var cx: float = w * 0.5 + sin(_time * 28.0) * 12.0 * ap
+	var cx: float = w * 0.5 + sin(_time * 28.0) * 14.0 * ap
 	var fog_tint: Color = Color(0.10, 0.11, 0.10).lerp(Color(1.0, 0.94, 0.90), clampf(p * 1.45, 0.0, 1.0))
 
 	if _rush_kind == "maniac":
-		# MANÍACO ARMADO COM FACA INVESTINDO CONTRA A PORTA!
-		var sc: float = lerpf(0.32, 1.36, ap)
-		var feet_y: float = lerpf(h * 0.58, h * 1.16, ap)
-		var bob: float = absf(sin(_time * 24.0)) * -14.0 * sc
-		var rw: float = 256.0 * sc
-		var rh: float = 370.0 * sc
-		if _maniac_tex != null:
-			c.draw_texture_rect(_maniac_tex, Rect2(cx - rw * 0.5, feet_y - rh + bob, rw, rh), false, fog_tint)
+		var sc: float = lerpf(0.36, 1.56, ap)
+		var feet_y: float = lerpf(h * 0.58, h * 1.15, ap)
+		var bob: float = absf(sin(_time * 24.0)) * -16.0 * sc
+		var rw: float = 264.0 * sc
+		var rh: float = 382.0 * sc
+		var tex := _pick_rush_frame(_maniac_frames, p, 9.5)
+		if tex != null:
+			c.draw_texture_rect(tex, Rect2(cx - rw * 0.5, feet_y - rh + bob, rw, rh), false, fog_tint)
 			var glint: float = 0.4 + 0.6 * sin(_time * 26.0)
-			c.draw_circle(Vector2(cx - 56.0 * sc, feet_y - rh * 0.60 + bob), 10.0 * sc, Color(1.0, 0.96, 0.88, 0.25 * glint))
+			c.draw_circle(Vector2(cx - 48.0 * sc, feet_y - rh * 0.58 + bob), 11.0 * sc, Color(1.0, 0.96, 0.88, 0.28 * glint))
 		else:
 			c.draw_rect(Rect2(cx - 42.0 * sc, feet_y - 182.0 * sc + bob, 84.0 * sc, 110.0 * sc), Color(0.22, 0.10, 0.08))
 	elif _rush_kind == "rad_dog":
-		# CACHORRO RADIOATIVO PS2 LUNGING DIRETO PARA A PORTA!
-		var sc: float = lerpf(0.28, 1.46, ap)
-		var feet_y: float = lerpf(h * 0.62, h * 1.10, ap)
-		var leap: float = absf(sin(_time * 24.0)) * -26.0 * sc
-		var dw: float = 276.0 * sc
-		var dh: float = 276.0 * sc
-		c.draw_circle(Vector2(cx, feet_y - dh * 0.45 + leap), dw * 0.42, Color(0.32, 0.98, 0.24, 0.20 * p))
-		if _rad_dog_tex != null:
-			c.draw_texture_rect(_rad_dog_tex, Rect2(cx - dw * 0.5, feet_y - dh + leap, dw, dh), false, fog_tint)
+		var sc: float = lerpf(0.32, 1.72, ap)
+		var feet_y: float = lerpf(h * 0.62, h * 1.08, ap)
+		var leap: float = absf(sin(_time * 24.0)) * -30.0 * sc
+		var dw: float = 290.0 * sc
+		var dh: float = 290.0 * sc
+		c.draw_circle(Vector2(cx, feet_y - dh * 0.45 + leap), dw * 0.42, Color(0.32, 0.98, 0.24, 0.22 * p))
+		var tex := _pick_rush_frame(_rad_dog_frames, p, 11.0)
+		if tex != null:
+			c.draw_texture_rect(tex, Rect2(cx - dw * 0.5, feet_y - dh + leap, dw, dh), false, fog_tint)
 		else:
 			c.draw_rect(Rect2(cx - 52.0 * sc, feet_y - 68.0 * sc + leap, 104.0 * sc, 36.0 * sc), Color(0.18, 0.22, 0.14))
 	else:
-		# RATO RADIOATIVO GIGANTE PS2 DISPARANDO RENTE AO CHÃO!
-		var sc: float = lerpf(0.26, 1.34, ap)
-		var feet_y: float = lerpf(h * 0.66, h * 1.08, ap)
-		var scurry_x: float = sin(_time * 34.0) * 18.0 * sc
-		var scurry_y: float = absf(sin(_time * 30.0)) * -12.0 * sc
-		var rw: float = 232.0 * sc
-		var rh: float = 232.0 * sc
-		c.draw_circle(Vector2(cx + scurry_x, feet_y - rh * 0.42 + scurry_y), rw * 0.36, Color(0.45, 0.98, 0.26, 0.20 * p))
-		if _rad_rat_tex != null:
-			c.draw_texture_rect(_rad_rat_tex, Rect2(cx + scurry_x - rw * 0.5, feet_y - rh + scurry_y, rw, rh), false, fog_tint)
+		var sc: float = lerpf(0.30, 1.60, ap)
+		var feet_y: float = lerpf(h * 0.66, h * 1.06, ap)
+		var scurry_x: float = sin(_time * 34.0) * 20.0 * sc
+		var scurry_y: float = absf(sin(_time * 30.0)) * -16.0 * sc
+		var rw: float = 250.0 * sc
+		var rh: float = 250.0 * sc
+		c.draw_circle(Vector2(cx + scurry_x, feet_y - rh * 0.42 + scurry_y), rw * 0.36, Color(0.45, 0.98, 0.26, 0.22 * p))
+		var tex := _pick_rush_frame(_rad_rat_frames, p, 12.5)
+		if tex != null:
+			c.draw_texture_rect(tex, Rect2(cx + scurry_x - rw * 0.5, feet_y - rh + scurry_y, rw, rh), false, fog_tint)
 		else:
 			c.draw_circle(Vector2(cx + scurry_x, feet_y - 24.0 * sc), 28.0 * sc, Color(0.20, 0.24, 0.16))
 
@@ -567,28 +630,26 @@ func _draw_wagon_door_and_frame() -> void:
 	var w: float = c.size.x
 	var h: float = c.size.y
 
-	var inner_l: float = 48.0
-	var inner_r: float = w - 48.0
+	var inner_l: float = 46.0
+	var inner_r: float = w - 46.0
 	var inner_t: float = 24.0
 	var inner_b: float = h - 14.0
 	var inner_w: float = inner_r - inner_l
 	var inner_h: float = inner_b - inner_t
 
-	# === PORTAS DUPLAS ("FRENCH DOORS") COM TEXTURA PBR DE AÇO ENFERRUJADO E VIDRO REAL ===
+	# === PORTAS DUPLAS ("FRENCH DOORS") ===
 	var half_w: float = inner_w * 0.5
 	var slide_dist: float = _door_open * (half_w - 14.0)
 	var left_leaf_x: float = inner_l - slide_dist
 	var right_leaf_x: float = inner_l + half_w + slide_dist
 
 	if _door_left_tex != null and _door_right_tex != null:
-		# Folha esquerda desliza para a esquerda; folha direita (textura própria!) desliza para a direita!
 		c.draw_texture_rect(_door_left_tex, Rect2(left_leaf_x, inner_t, half_w, inner_h), false)
 		c.draw_texture_rect(_door_right_tex, Rect2(right_leaf_x, inner_t, half_w, inner_h), false)
 	else:
 		c.draw_rect(Rect2(left_leaf_x, inner_t, half_w, inner_h), Color(0.42, 0.11, 0.10))
 		c.draw_rect(Rect2(right_leaf_x, inner_t, half_w, inner_h), Color(0.42, 0.11, 0.10))
 
-	# Moldura blindada do vagão com textura de aço rebitado enferrujado!
 	if _steel_tex != null:
 		var dark_tint := Color(0.55, 0.52, 0.50)
 		c.draw_texture_rect_region(_steel_tex, Rect2(0, 0, inner_l, h), Rect2(0, 0, inner_l * 2.0, h * 2.0), dark_tint)
@@ -601,67 +662,58 @@ func _draw_wagon_door_and_frame() -> void:
 		c.draw_rect(Rect2(0, 0, w, inner_t), Color(0.09, 0.085, 0.08))
 		c.draw_rect(Rect2(0, inner_b, w, h - inner_b), Color(0.09, 0.085, 0.08))
 
-	# Faixa de alerta industrial rachada no topo do batente da porta!
 	if _hazard_tex != null:
 		c.draw_texture_rect_region(_hazard_tex, Rect2(inner_l, inner_t - 9.0, inner_w, 9.0), Rect2(0, 0, inner_w, 28.0), Color(0.92, 0.90, 0.84))
 
-	# Corrimão tubular metálico interno esquerdo com sombra e brilho especular
-	c.draw_rect(Rect2(17, 74, 12, 168), Color(0.0, 0.0, 0.0, 0.55))
-	c.draw_rect(Rect2(14, 70, 12, 168), Color(0.24, 0.23, 0.21))
-	c.draw_rect(Rect2(15, 70, 4, 168), Color(0.50, 0.48, 0.44))
-	c.draw_rect(Rect2(8, 76, 18, 10), Color(0.18, 0.16, 0.15))
-	c.draw_rect(Rect2(8, 222, 18, 10), Color(0.18, 0.16, 0.15))
+	c.draw_rect(Rect2(17, 94, 12, 220), Color(0.0, 0.0, 0.0, 0.55))
+	c.draw_rect(Rect2(14, 90, 12, 220), Color(0.24, 0.23, 0.21))
+	c.draw_rect(Rect2(15, 90, 4, 220), Color(0.50, 0.48, 0.44))
+	c.draw_rect(Rect2(8, 96, 18, 10), Color(0.18, 0.16, 0.15))
+	c.draw_rect(Rect2(8, 294, 18, 10), Color(0.18, 0.16, 0.15))
 
-	# Sombra interna chanfrada do batente
 	c.draw_rect(Rect2(inner_l, inner_t, inner_w, inner_h), Color(0.03, 0.03, 0.03), false, 3.0)
 
-	# Mira óptica tática quando o Zoom de Inspeção está ligado!
 	if _inspect_zoom > 0.1:
 		var a: float = _inspect_zoom * 0.72
 		var lens_c := Vector2(w * 0.5, h * 0.50)
-		c.draw_arc(lens_c, 134.0, 0.0, TAU, 56, Color(0.42, 0.94, 0.86, a), 2.0)
-		c.draw_arc(lens_c, 140.0, 0.0, TAU, 56, Color(0.08, 0.18, 0.16, a), 3.0)
-		c.draw_line(lens_c + Vector2(-150, 0), lens_c + Vector2(-120, 0), Color(0.42, 0.94, 0.86, a), 2.0)
-		c.draw_line(lens_c + Vector2(120, 0), lens_c + Vector2(150, 0), Color(0.42, 0.94, 0.86, a), 2.0)
-		c.draw_line(lens_c + Vector2(0, -150), lens_c + Vector2(0, -120), Color(0.42, 0.94, 0.86, a), 2.0)
-		c.draw_line(lens_c + Vector2(0, 120), lens_c + Vector2(0, 150), Color(0.42, 0.94, 0.86, a), 2.0)
+		c.draw_arc(lens_c, 154.0, 0.0, TAU, 56, Color(0.42, 0.94, 0.86, a), 2.2)
+		c.draw_arc(lens_c, 160.0, 0.0, TAU, 56, Color(0.08, 0.18, 0.16, a), 3.0)
+		c.draw_line(lens_c + Vector2(-172, 0), lens_c + Vector2(-138, 0), Color(0.42, 0.94, 0.86, a), 2.2)
+		c.draw_line(lens_c + Vector2(138, 0), lens_c + Vector2(172, 0), Color(0.42, 0.94, 0.86, a), 2.2)
+		c.draw_line(lens_c + Vector2(0, -172), lens_c + Vector2(0, -138), Color(0.42, 0.94, 0.86, a), 2.2)
+		c.draw_line(lens_c + Vector2(0, 138), lens_c + Vector2(0, 172), Color(0.42, 0.94, 0.86, a), 2.2)
 
 	if urgency > 0.40:
 		var red_pulse: float = (urgency - 0.40) * (0.35 + 0.65 * (0.5 + 0.5 * sin(_time * (6.0 + urgency * 10.0))))
 		c.draw_rect(Rect2(0, 0, w, h), Color(0.95, 0.14, 0.10, red_pulse * 0.28))
 
-	# === MEDIDOR GEIGER ANALÓGICO ÂMBAR RETROILUMINADO (TEXTURA REAL VU + AGULHA FÍSICA!) ===
 	if _geiger_active:
-		var scan_y: float = 28.0 + absf(sin(_geiger_progress * PI * 2.0)) * (h - 170.0)
+		var scan_y: float = 28.0 + absf(sin(_geiger_progress * PI * 2.0)) * (h - 210.0)
 		var danger_col: Color = Color(0.98, 0.28, 0.22, 0.85) if _geiger_needle_msv >= 2.2 else Color(0.36, 0.98, 0.48, 0.82)
 		c.draw_rect(Rect2(inner_l, scan_y, inner_w, 4), danger_col)
 		c.draw_rect(Rect2(inner_l, scan_y - 8, inner_w, 20), Color(danger_col.r, danger_col.g, danger_col.b, 0.16))
 
-		var mw: float = 200.0
-		var mh: float = 148.0
+		var mw: float = 224.0
+		var mh: float = 166.0
 		var mx: float = w * 0.5 - mw * 0.5
-		var my: float = h - mh - 26.0
-		# Sombra projetada do aparelho físico Geiger
+		var my: float = h - mh - 42.0
 		c.draw_rect(Rect2(mx + 6, my + 8, mw, mh), Color(0.0, 0.0, 0.0, 0.65))
 		if _vu_geiger_tex != null:
 			c.draw_texture_rect(_vu_geiger_tex, Rect2(mx, my, mw, mh), false)
-			# Pivô inferior do ponteiro alinhado ao arco 0..5 mSv do medidor analógico!
 			var pivot := Vector2(mx + mw * 0.5, my + mh * 0.78)
 			var norm: float = clampf(_geiger_needle_msv / 5.0, 0.0, 1.0)
 			var ang: float = lerpf(-PI * 0.5 - 0.66, -PI * 0.5 + 0.66, norm)
 			var needle_len: float = mh * 0.52
 			var tip := pivot + Vector2(cos(ang), sin(ang)) * needle_len
-			# Sombra da agulha no visor iluminado + agulha preta afilada!
 			c.draw_line(pivot + Vector2(2, 2), tip + Vector2(2, 2), Color(0.0, 0.0, 0.0, 0.35), 3.0)
-			c.draw_line(pivot, tip, Color(0.10, 0.08, 0.06), 2.8)
-			c.draw_circle(pivot, 5.5, Color(0.16, 0.14, 0.12))
-			c.draw_circle(pivot, 2.5, Color(0.55, 0.50, 0.44))
+			c.draw_line(pivot, tip, Color(0.10, 0.08, 0.06), 3.0)
+			c.draw_circle(pivot, 6.0, Color(0.16, 0.14, 0.12))
+			c.draw_circle(pivot, 2.8, Color(0.55, 0.50, 0.44))
 		else:
 			c.draw_rect(Rect2(mx, my, mw, mh), Color(0.10, 0.10, 0.09))
 
-	# Luz piloto física de sirene no canto superior direito da moldura do vagão
 	var siren_on: bool = sin(_time * (4.0 + urgency * 12.0)) > 0.0
 	var led_tex: Texture2D = _led_red_on if urgency > 0.45 else _led_amber_on
 	if led_tex != null:
-		c.draw_texture_rect(led_tex, Rect2(w - 36, 28, 22, 22), false, Color.WHITE if siren_on else Color(0.35, 0.35, 0.35))
+		c.draw_texture_rect(led_tex, Rect2(w - 38, 28, 24, 24), false, Color.WHITE if siren_on else Color(0.35, 0.35, 0.35))
 	c.draw_rect(Rect2(0, 0, w, h), Color(0.04, 0.04, 0.04), false, 4.0)

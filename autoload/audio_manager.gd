@@ -3,6 +3,8 @@ extends Node
 ## Sintetizador retrô procedural com sons nucleares, trilhos do carrinho, terror sobrenatural e mini-games.
 
 var _player: AudioStreamPlayer
+var _voice_player: AudioStreamPlayer
+var _child_plea_stream: AudioStream
 var _generator: AudioStreamGenerator
 var _sample_rate: float = 22050.0
 var _rng := RandomNumberGenerator.new()
@@ -17,8 +19,13 @@ func _ready() -> void:
 	_generator.mix_rate = _sample_rate
 	_generator.buffer_length = 0.50
 	_player.stream = _generator
-	_apply_volume()
 	add_child(_player)
+
+	_voice_player = AudioStreamPlayer.new()
+	add_child(_voice_player)
+	if ResourceLoader.exists("res://assets/audio/child_vai_ficar_tudo_bem.wav"):
+		_child_plea_stream = load("res://assets/audio/child_vai_ficar_tudo_bem.wav") as AudioStream
+	_apply_volume()
 
 
 func set_muted(muted: bool) -> void:
@@ -44,9 +51,13 @@ func _apply_volume() -> void:
 		return
 	if _muted or _volume_percent <= 0.5:
 		_player.volume_db = -80.0
+		if _voice_player != null:
+			_voice_player.volume_db = -80.0
 	else:
 		var lin: float = clampf(_volume_percent / 100.0, 0.01, 1.0)
 		_player.volume_db = linear_to_db(lin) - 6.0
+		if _voice_player != null:
+			_voice_player.volume_db = linear_to_db(lin) + 1.0
 
 
 func play_click() -> void:
@@ -96,6 +107,24 @@ func play_alert() -> void:
 
 func play_siren_pulse() -> void:
 	_play_sweep(340.0, 680.0, 0.28, 0.30)
+
+
+func play_child_plea() -> void:
+	if _voice_player == null or _child_plea_stream == null:
+		return
+	_voice_player.stop()
+	_voice_player.stream = _child_plea_stream
+	_apply_volume()
+	_voice_player.play()
+
+
+func play_threat_snarl(kind: String) -> void:
+	if kind == "rad_rat":
+		_play_sweep(1380.0, 680.0, 0.22, 0.38)
+	elif kind == "rad_dog":
+		_play_noise_burst(0.28, 0.48, 0.14)
+	else:
+		_play_sweep(540.0, 220.0, 0.26, 0.42)
 
 
 func _play_tone(freq: float, duration: float, amp: float) -> void:

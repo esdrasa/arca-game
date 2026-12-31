@@ -172,21 +172,29 @@ func kill_resident_in_room(room_id: String, cause: String) -> ResidentData:
 		last_deceased_name = candidate.display_name
 		apply_delta(0, 0, -14, -8, 0)
 		log_entry("ÓBITO NA ARCA: %s morreu (%s)." % [candidate.display_name, cause])
-		# Chance rara e sombria (35%) de uma assombração despertar após uma morte!
-		if not haunting_active and not haunting_pacified and _rng.randf() < 0.35:
+		# Chance elevada (65%) de uma assombração despertar após uma morte dentro da Arca!
+		if not haunting_active and not haunting_pacified and _rng.randf() < 0.65:
 			haunting_active = true
 			log_entry("...As luzes dos corredores piscaram em silêncio após a morte de %s." % candidate.display_name)
 	return candidate
 
 
 func maybe_roll_rare_haunting() -> void:
-	# Mesmo sem morte direta por acidente, se houve morte ou moral crítica, chance rara (12%) de despertar
+	# Assombração rara e arrepiante na Fase 2:
+	# - 65% após um óbito na Arca
+	# - 45% a partir do Ciclo 2 se você recusou a família com a criança doente nos trilhos
+	# - 22% de chance misteriosa por ciclo a partir do Ciclo 2 (ou 35% se a moral estiver baixa)
 	if haunting_active or haunting_pacified:
 		return
-	if deaths_count > 0 and _rng.randf() < 0.38:
+	if deaths_count > 0 and _rng.randf() < 0.65:
 		haunting_active = true
-	elif current_cycle >= 3 and morale <= 32 and _rng.randf() < 0.12:
+		log_entry("...As câmeras internas detectaram uma silhueta a mais nos corredores.")
+	elif current_cycle >= 2 and rejected_terminal_family and _rng.randf() < 0.45:
 		haunting_active = true
+		log_entry("...Alguém sussurrou nos alto-falantes da Arca. As luzes piscam.")
+	elif current_cycle >= 2 and ((morale <= 48 and _rng.randf() < 0.35) or _rng.randf() < 0.22):
+		haunting_active = true
+		log_entry("...Anomalia nas câmeras: o sensor conta um ocupante a mais na Arca #04.")
 
 
 func count_alive() -> int:

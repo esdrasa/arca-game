@@ -1,10 +1,9 @@
 extends Control
 
-## Fase 1 — 36 Estações, Vagão Único Danificado (8 Vagas):
-## - Estações podem ter 1 ou 2 sobreviventes esperando juntos (você decide quantos embarcam!)
-## - Risco real de INVASOR ou CACHORRO/RATO RADIOATIVO correndo contra a porta aberta (aperte ESPAÇO ou FECHAR!)
-## - Quando as 8 vagas lotam, o trem parte direto para a porta da Arca Reserva #04!
-## - Painel grunge de metal enferrujado, fios expostos, LEDs piscando e displays em fósforo verde nuclear.
+## Fase 1 — 36 Estações, Vagão Único Danificado (8 Vagas) — Fullscreen Mobile 720x1560:
+## - Preenche 100% da tela do Galaxy S24+ sem barras pretas e com fontes grandes legíveis (18-22px)
+## - Invasões rápidas e imprevisíveis (Cachorro, Rato e Maníaco) com 3 frames de ataque + fim de jogo letal
+## - Aparição única da família (Pai & Criança doente) com voz da criança ("Vai ficar tudo bem, pai?") ao recusar!
 
 const GATE_TIME_SECONDS: float = 210.0
 const MAX_GEIGER_CHARGES: int = 6
@@ -31,11 +30,11 @@ var _active_task: String = ""
 var _task_elapsed: float = 0.0
 var _task_tick_accum: float = 0.0
 
-# Estado de invasão rápida (Invasor / Cachorro / Rato Radioativo!)
+# Estado de invasão rápida (Maníaco / Cachorro / Rato Radioativo!)
 var _rush_active: bool = false
 var _rush_kind: String = ""
 var _rush_elapsed: float = 0.0
-var _rush_duration: float = 2.1
+var _rush_duration: float = 1.35
 
 var _next_blast_timer: float = 17.0
 var _heartbeat_timer: float = 0.0
@@ -78,7 +77,6 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _phase_finished:
 		return
-	# Atalho ESPAÇO fecha as portas imediatamente contra Invasor ou Cachorro/Rato Radioativo!
 	if _rush_active and event is InputEventKey and event.pressed and event.keycode == KEY_SPACE:
 		_on_block_rush()
 		get_viewport().set_input_as_handled()
@@ -104,7 +102,6 @@ func _process(delta: float) -> void:
 	_rusty_panel.urgency = urgency
 	_rusty_panel.alert_active = _rush_active
 
-	# Processa invasão rápida se ativa!
 	if _rush_active:
 		_rush_elapsed += delta
 		var rp: float = clampf(_rush_elapsed / _rush_duration, 0.0, 1.0)
@@ -184,8 +181,8 @@ func _process_active_task(delta: float) -> void:
 		_progress_bar.value = p * 100.0
 		var chars: int = int(ceil(float(r.interrogate_reply.length()) * p))
 		var partial: String = r.interrogate_reply.left(chars)
-		_quote_label.text = "[color=#6aff84]%s (ESTAÇÃO E%02d):[/color]\n\"%s\"\n[color=#ffd166]RESPOSTA:[/color] \"%s\"" % [
-			r.display_name.to_upper(), _stop_idx + 1, r.quote, partial
+		_quote_label.text = "[color=#6aff84]%s:[/color] \"%s\"\n[color=#ffd166]RESPOSTA:[/color] \"%s\"" % [
+			r.display_name.to_upper(), r.quote, partial
 		]
 		if _task_tick_accum >= 0.15:
 			_task_tick_accum = 0.0
@@ -209,153 +206,155 @@ func _build_ui() -> void:
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 
-	# Barra superior metálica vertical (720x80): Estação + Status + Onda de Choque
-	var top_bar := SkeuoUI.make_panel(Vector2(0, 0), Vector2(720, 80), "riveted", Color(0.92, 0.90, 0.88))
+	# Barra superior metálica full-bleed (cobre topo seguro + barra de status + onda de choque)
+	var top_bar := SkeuoUI.make_panel(Vector2(0, 0), Vector2(720, 134), "riveted", Color(0.92, 0.90, 0.88))
 	add_child(top_bar)
-	add_child(SkeuoUI.make_hazard_strip(Vector2(0, 76), Vector2(720, 5), 0.78))
+	add_child(SkeuoUI.make_hazard_strip(Vector2(0, 130), Vector2(720, 5), 0.78))
 
-	var led_panel := SkeuoUI.make_panel(Vector2(14, 7), Vector2(148, 36), "crt_green")
+	var led_panel := SkeuoUI.make_panel(Vector2(12, 34), Vector2(164, 46), "crt_green")
 	add_child(led_panel)
 
-	_led_header = _make_label(Vector2(18, 12), Vector2(140, 26), 17, Color(0.36, 0.98, 0.50))
+	_led_header = _make_label(Vector2(16, 40), Vector2(156, 34), 20, Color(0.36, 0.98, 0.50))
 	_led_header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_led_header.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	add_child(_led_header)
 
-	_top_stats = _make_label(Vector2(170, 12), Vector2(536, 26), 15, Color(0.48, 0.98, 0.58))
+	_top_stats = _make_label(Vector2(186, 40), Vector2(522, 34), 19, Color(0.48, 0.98, 0.58))
+	_top_stats.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	add_child(_top_stats)
 
-	_shockwave_lbl = _make_label(Vector2(16, 48), Vector2(280, 22), 13, Color(0.98, 0.50, 0.26))
+	_shockwave_lbl = _make_label(Vector2(16, 90), Vector2(316, 28), 17, Color(0.98, 0.54, 0.28))
 	add_child(_shockwave_lbl)
 
 	_shockwave_bar = ProgressBar.new()
-	_shockwave_bar.position = Vector2(302, 48)
-	_shockwave_bar.size = Vector2(404, 22)
+	_shockwave_bar.position = Vector2(336, 92)
+	_shockwave_bar.size = Vector2(370, 24)
 	_shockwave_bar.min_value = 0.0
 	_shockwave_bar.max_value = 100.0
 	_shockwave_bar.show_percentage = false
 	SkeuoUI.style_progress_bar(_shockwave_bar, Color(0.90, 0.28, 0.16), Color(0.08, 0.05, 0.04))
 	add_child(_shockwave_bar)
 
-	# TOPO CENTRAL: Janela ALTA do Vagão com French Doors e Personagens PS2 de corpo inteiro!
+	# TOPO CENTRAL: Janela ALTA do Vagão com French Doors e Personagens PS2 articulados (696x536)!
 	_portrait = WagonDoorView.new()
-	_portrait.position = Vector2(14, 86)
-	_portrait.size = Vector2(692, 456)
+	_portrait.position = Vector2(12, 140)
+	_portrait.size = Vector2(696, 536)
 	add_child(_portrait)
 
-	# MEIO/INFERIOR: Console Skeuomórfico Vertical (692x598)
+	# MEIO/INFERIOR: Console Skeuomórfico Vertical Expandido (696x728)
 	_rusty_panel = RustyPanelBackdrop.new()
-	_rusty_panel.position = Vector2(14, 548)
-	_rusty_panel.size = Vector2(692, 600)
+	_rusty_panel.position = Vector2(12, 682)
+	_rusty_panel.size = Vector2(696, 728)
 	add_child(_rusty_panel)
 
-	# Display CRT 1: Passaporte + Fala do Sobrevivente (empilhados limpos!)
-	var doc_bg := SkeuoUI.make_panel(Vector2(28, 570), Vector2(664, 96), "crt_green")
+	# Display CRT 1: Passaporte com fonte GRANDE (18px)
+	var doc_bg := SkeuoUI.make_panel(Vector2(26, 708), Vector2(668, 134), "crt_green")
 	add_child(doc_bg)
 
 	_doc_label = RichTextLabel.new()
-	_doc_label.position = Vector2(44, 580)
-	_doc_label.size = Vector2(632, 78)
+	_doc_label.position = Vector2(42, 718)
+	_doc_label.size = Vector2(636, 114)
 	_doc_label.bbcode_enabled = true
-	_doc_label.add_theme_font_size_override("normal_font_size", 14)
-	_doc_label.add_theme_color_override("default_color", Color(0.52, 0.98, 0.62))
+	_doc_label.add_theme_font_size_override("normal_font_size", 18)
+	_doc_label.add_theme_color_override("default_color", Color(0.56, 0.98, 0.66))
 	add_child(_doc_label)
 
-	var quote_bg := SkeuoUI.make_panel(Vector2(28, 670), Vector2(664, 94), "crt_green")
+	# Display CRT 2: Fala do Sobrevivente com fonte GRANDE (18px)
+	var quote_bg := SkeuoUI.make_panel(Vector2(26, 848), Vector2(668, 126), "crt_green")
 	add_child(quote_bg)
 
 	_quote_label = RichTextLabel.new()
-	_quote_label.position = Vector2(44, 680)
-	_quote_label.size = Vector2(632, 76)
+	_quote_label.position = Vector2(42, 858)
+	_quote_label.size = Vector2(636, 108)
 	_quote_label.bbcode_enabled = true
-	_quote_label.add_theme_font_size_override("normal_font_size", 14)
-	_quote_label.add_theme_color_override("default_color", Color(0.76, 0.98, 0.80))
+	_quote_label.add_theme_font_size_override("normal_font_size", 18)
+	_quote_label.add_theme_color_override("default_color", Color(0.80, 0.98, 0.84))
 	add_child(_quote_label)
 
-	_battery_label = _make_label(Vector2(28, 769), Vector2(664, 20), 13, Color(0.48, 0.98, 0.56))
+	_battery_label = _make_label(Vector2(26, 984), Vector2(668, 24), 16, Color(0.50, 0.98, 0.58))
 	_battery_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_battery_label)
 
-	# 4 Botões de ferramentas grandes para polegar (ZOOM ROSTO, GEIGER, DOSSIÊ, PERGUNTAR)
-	_btn_inspect = SkeuoUI.make_button("ZOOM ROSTO", Vector2(28, 792), Vector2(160, 48), "steel", Color(0.84, 1.0, 0.96), 14)
+	# 4 Botões de ferramentas grandes para polegar (60px de altura, fonte 16px!)
+	_btn_inspect = SkeuoUI.make_button("ZOOM ROSTO", Vector2(26, 1012), Vector2(162, 60), "steel", Color(0.86, 1.0, 0.96), 16)
 	_btn_inspect.pressed.connect(_on_inspect_pressed)
 	add_child(_btn_inspect)
 
-	_btn_geiger = SkeuoUI.make_button("GEIGER (6)", Vector2(196, 792), Vector2(160, 48), "green", Color(0.88, 1.0, 0.90), 14)
+	_btn_geiger = SkeuoUI.make_button("GEIGER (6)", Vector2(194, 1012), Vector2(162, 60), "green", Color(0.88, 1.0, 0.90), 16)
 	_btn_geiger.pressed.connect(_on_geiger_pressed)
 	add_child(_btn_geiger)
 
-	_btn_dossier = SkeuoUI.make_button("DOSSIÊ (7)", Vector2(364, 792), Vector2(160, 48), "steel", Color(0.88, 0.96, 1.0), 14)
+	_btn_dossier = SkeuoUI.make_button("DOSSIÊ (7)", Vector2(362, 1012), Vector2(162, 60), "steel", Color(0.88, 0.96, 1.0), 16)
 	_btn_dossier.pressed.connect(_on_dossier_pressed)
 	add_child(_btn_dossier)
 
-	_btn_interrogate = SkeuoUI.make_button("PERGUNTAR", Vector2(532, 792), Vector2(160, 48), "amber", Color(1.0, 0.96, 0.84), 14)
+	_btn_interrogate = SkeuoUI.make_button("PERGUNTAR", Vector2(530, 1012), Vector2(162, 60), "amber", Color(1.0, 0.96, 0.84), 16)
 	_btn_interrogate.pressed.connect(_on_interrogate_pressed)
 	add_child(_btn_interrogate)
 
-	# Display CRT 2: Terminal de Inteligência / Geiger / Alertas
-	var term_bg := SkeuoUI.make_panel(Vector2(28, 846), Vector2(664, 142), "crt_green")
+	# Display CRT 3: Terminal de Inteligência / Geiger / Alertas (fonte 18px!)
+	var term_bg := SkeuoUI.make_panel(Vector2(26, 1086), Vector2(668, 148), "crt_green")
 	add_child(term_bg)
 
 	_terminal_label = RichTextLabel.new()
-	_terminal_label.position = Vector2(44, 856)
-	_terminal_label.size = Vector2(632, 102)
+	_terminal_label.position = Vector2(42, 1096)
+	_terminal_label.size = Vector2(636, 108)
 	_terminal_label.bbcode_enabled = true
-	_terminal_label.add_theme_font_size_override("normal_font_size", 14)
-	_terminal_label.add_theme_color_override("default_color", Color(0.48, 0.98, 0.58))
+	_terminal_label.add_theme_font_size_override("normal_font_size", 18)
+	_terminal_label.add_theme_color_override("default_color", Color(0.52, 0.98, 0.62))
 	add_child(_terminal_label)
 
 	_progress_bar = ProgressBar.new()
-	_progress_bar.position = Vector2(44, 962)
-	_progress_bar.size = Vector2(632, 14)
+	_progress_bar.position = Vector2(42, 1210)
+	_progress_bar.size = Vector2(636, 16)
 	_progress_bar.min_value = 0.0
 	_progress_bar.max_value = 100.0
 	_progress_bar.visible = false
 	SkeuoUI.style_progress_bar(_progress_bar, Color(0.32, 0.96, 0.48), Color(0.03, 0.08, 0.05))
 	add_child(_progress_bar)
 
-	# 3 Botões GIGANTES na zona do polegar (Embarcar / Barrar ou Fechar Porta / Partir Estação)
-	_btn_approve = SkeuoUI.make_button("EMBARCAR\nNO VAGÃO", Vector2(28, 1008), Vector2(240, 126), "green", Color(0.92, 1.0, 0.94), 18)
+	# 3 Botões GIGANTES na zona do polegar (142px de altura, fonte 21px!)
+	_btn_approve = SkeuoUI.make_button("EMBARCAR\nNO VAGÃO", Vector2(26, 1254), Vector2(240, 142), "green", Color(0.92, 1.0, 0.94), 21)
 	_btn_approve.pressed.connect(_on_approve_pressed)
 	add_child(_btn_approve)
 
-	_btn_reject = SkeuoUI.make_button("BARRAR /\nFECHAR PORTA", Vector2(278, 1008), Vector2(244, 126), "red", Color(1.0, 0.94, 0.92), 18)
+	_btn_reject = SkeuoUI.make_button("BARRAR /\nFECHAR PORTA", Vector2(276, 1254), Vector2(246, 142), "red", Color(1.0, 0.94, 0.92), 21)
 	_btn_reject.pressed.connect(_on_reject_pressed)
 	add_child(_btn_reject)
 
-	_btn_depart = SkeuoUI.make_button("PARTIR\nESTAÇÃO >>", Vector2(532, 1008), Vector2(160, 126), "amber", Color(1.0, 0.96, 0.86), 15)
+	_btn_depart = SkeuoUI.make_button("PARTIR\nESTAÇÃO >>", Vector2(532, 1254), Vector2(162, 142), "amber", Color(1.0, 0.96, 0.86), 18)
 	_btn_depart.pressed.connect(_on_depart_station_pressed)
 	add_child(_btn_depart)
 
-	# RODAPÉ: Túnel Ferroviário Grunge Deslizante (36 Estações)
+	# RODAPÉ: Túnel Ferroviário Grunge Deslizante (36 Estações) ocupando toda a base!
 	_rail_view = RailCartView.new()
-	_rail_view.position = Vector2(14, 1154)
-	_rail_view.size = Vector2(692, 114)
+	_rail_view.position = Vector2(12, 1418)
+	_rail_view.size = Vector2(696, 128)
 	add_child(_rail_view)
 
-	# Overlay final vertical em aço rebitado + tela CRT
+	# Overlay final vertical em aço rebitado + tela CRT (720x1560)
 	_end_overlay = ColorRect.new()
 	_end_overlay.color = Color(0.02, 0.025, 0.025, 0.92)
 	_end_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_end_overlay.visible = false
 	add_child(_end_overlay)
 
-	var end_frame := SkeuoUI.make_panel(Vector2(24, 110), Vector2(672, 1040), "riveted")
+	var end_frame := SkeuoUI.make_panel(Vector2(20, 110), Vector2(680, 1320), "riveted")
 	_end_overlay.add_child(end_frame)
-	var end_crt := SkeuoUI.make_panel(Vector2(24, 28), Vector2(624, 864), "crt_green")
+	var end_crt := SkeuoUI.make_panel(Vector2(22, 28), Vector2(636, 1126), "crt_green")
 	end_frame.add_child(end_crt)
 
-	_end_summary = _make_label(Vector2(22, 24), Vector2(580, 816), 18, Color(0.60, 0.98, 0.68))
+	_end_summary = _make_label(Vector2(22, 24), Vector2(592, 1078), 22, Color(0.62, 0.98, 0.70))
 	_end_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_end_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	end_crt.add_child(_end_summary)
 
-	_btn_end_continue = SkeuoUI.make_button("SELAR ESCOTILHA -> ENTRAR NA ARCA #04", Vector2(24, 916), Vector2(624, 92), "green", Color(0.92, 1.0, 0.94), 19)
+	_btn_end_continue = SkeuoUI.make_button("SELAR ESCOTILHA -> ENTRAR NA ARCA #04", Vector2(22, 1180), Vector2(636, 108), "green", Color(0.92, 1.0, 0.94), 21)
 	_btn_end_continue.pressed.connect(_on_enter_ark_pressed)
 	end_frame.add_child(_btn_end_continue)
 
 
 func _load_current_stop() -> void:
-	# Se as 8 vagas lotaram, o trem parte IMEDIATAMENTE direto para a porta da Arca!
 	if GameState.approved_residents.size() >= GameState.MAX_ARK_SLOTS:
 		_finish_gate_phase("VAGÃO LOTADO (%d/%d)! PARTINDO DIRETO PARA A PORTA DA ARCA RESERVA #04!" % [GameState.MAX_ARK_SLOTS, GameState.MAX_ARK_SLOTS])
 		return
@@ -385,38 +384,35 @@ func _load_current_stop() -> void:
 	_portrait.set_resident_arriving(r, _stop_idx, remaining_here)
 	_rail_view.set_current_gate(_stop_idx, r)
 
-	var group_note: String = "  [color=#ffd166](%d de %d NESTA ESTAÇÃO)[/color]" % [_person_in_stop_idx + 1, ppl.size()] if ppl.size() > 1 else ""
-	_quote_label.text = "[color=#6aff84]%s NA ESTAÇÃO E%02d[/color]%s:\n\"%s\"" % [r.display_name.to_upper(), _stop_idx + 1, group_note, r.quote]
+	var group_note: String = "  [color=#ffd166](%d/%d)[/color]" % [_person_in_stop_idx + 1, ppl.size()] if ppl.size() > 1 else ""
+	_quote_label.text = "[color=#6aff84]%s[/color]%s:\n\"%s\"" % [r.display_name.to_upper(), group_note, r.quote]
 
 	var doc_color: String = "#55ff7a" if r.doc_status == "VÁLIDO" else "#ffb703"
 	var extra_txt: String = ""
 	if r.bribe_supplies > 0:
-		extra_txt = "\n[color=#ffd166]* ACORDO: +%d Suprimentos (reduz Estabilidade)[/color]" % r.bribe_supplies
+		extra_txt = "  [color=#ffd166](+%d Sup.)[/color]" % r.bribe_supplies
 	elif r.has_trait("terminal_illness"):
-		extra_txt = "\n[color=#ff8a8a]* ALERTA MÉDICO: Criança terminal (consome +recursos, não contagioso)[/color]"
+		extra_txt = "  [color=#ff8a8a](Criança doente)[/color]"
 
 	_doc_label.text = (
-		"[color=#9effb0]ESTAÇÃO E%02d/%02d — VAGÃO ÚNICO (8 VAGAS)[/color]%s\n" % [_stop_idx + 1, _stops.size(), group_note] +
-		"NOME: [color=#ffffff]%s[/color] (%d anos)\n" % [r.display_name, r.age] +
-		"FUNÇÃO: [color=#72efdd]%s[/color]  |  FACÇÃO: %s\n" % [r.profession, r.faction] +
+		"NOME: [color=#ffffff]%s[/color] (%d anos)%s\n" % [r.display_name, r.age, group_note] +
+		"FUNÇÃO: [color=#72efdd]%s[/color]  |  %s\n" % [r.profession, r.faction] +
 		"PASSAPORTE: [color=%s]%s[/color]%s" % [doc_color, r.doc_status, extra_txt]
 	)
 
-	_terminal_label.text = "[color=#4ef570]> TERMINAL DE FÓSFORO ATIVO // ESTAÇÃO E%02d.\n> Use [🔍 ROSTO] (grátis). Fique atento a invasores e animais radioativos![/color]" % (_stop_idx + 1)
+	_terminal_label.text = "[color=#4ef570]> TERMINAL ATIVO // ESTAÇÃO E%02d.\n> Use [ZOOM ROSTO] (grátis). Cuidado com invasores e animais radioativos![/color]" % (_stop_idx + 1)
 	_refresh_battery_ui()
 	_refresh_tool_buttons()
 	_update_top_bar(clampf(1.0 - (_time_left / GATE_TIME_SECONDS), 0.0, 1.0))
 
-	# Se esta estação tem uma ameaça rápida (Invasor / Cachorro / Rato), dispara após breve pausa!
 	var threat: String = String(stop.get("rush_threat", ""))
 	if threat != "" and _person_in_stop_idx == 0:
-		stop["rush_threat"] = "" # Dispara só uma vez nesta estação
+		stop["rush_threat"] = ""
 		_schedule_rush_threat(threat)
 
 
 func _schedule_rush_threat(threat: String) -> void:
 	var stop_snapshot: int = _stop_idx
-	# Emboscada imprevisível: pode atacar quase instantaneamente ao abrir a porta ou no meio da inspeção!
 	var delay: float = _rng.randf_range(0.35, 2.10)
 	await get_tree().create_timer(delay).timeout
 	if _phase_finished or _transition_lock or _stop_idx != stop_snapshot:
@@ -431,15 +427,15 @@ func _schedule_rush_threat(threat: String) -> void:
 	_rush_duration = lerpf(base_dur, min_dur, urgency)
 	_portrait.start_rush_threat(threat)
 	if threat == "maniac":
-		_quote_label.text = "[color=#ff4d4d]⚠ MANÍACO ARMADO NA PLATAFORMA:[/color]\n\"VOCÊ NÃO VAI ME DEIXAR AQUI! EU VOU ENTRAR NESSE TREM À FORÇA!!\""
-		_terminal_label.text = "[color=#ff595e]> ALERTA CRÍTICO: INDIVÍDUO ARMADO INVESTINDO CONTRA A PORTA!\n> FECHE AS PORTAS IMEDIATAMENTE [ESPAÇO] OU MORRA![/color]"
+		_quote_label.text = "[color=#ff4d4d]⚠ MANÍACO ARMADO NA PLATAFORMA:[/color]\n\"VOCÊ NÃO VAI ME DEIXAR AQUI! EU VOU ENTRAR À FORÇA!!\""
+		_terminal_label.text = "[color=#ff595e]> ALERTA FATAL: MANÍACO INVESTINDO CONTRA A PORTA!\n> FECHE AS PORTAS AGORA OU MORRA![/color]"
 	elif threat == "rad_dog":
-		_quote_label.text = "[color=#a7f432]☢ ALERTA BIOLÓGICO NA ESTAÇÃO:[/color]\n\"*ROSNADO GUTURAL* — Um cachorro radioativo está correndo para dentro do vagão!\""
-		_terminal_label.text = "[color=#ff595e]> ALERTA FATAL: FERA RADIOATIVA AVANÇANDO!\n> SE ENTRAR NO VAGÃO É FIM DE JOGO — FECHE A PORTA AGORA![/color]"
+		_quote_label.text = "[color=#a7f432]☢ FERA RADIOATIVA NA ESTAÇÃO:[/color]\n\"*ROSNADO* — Cachorro radioativo pulando para o vagão!\""
+		_terminal_label.text = "[color=#ff595e]> ALERTA FATAL: CACHORRO RADIOATIVO AVANÇANDO!\n> SE ENTRAR É FIM DE JOGO — FECHE A PORTA AGORA![/color]"
 	else:
-		_quote_label.text = "[color=#a7f432]☢ ALERTA BIOLÓGICO NA ESTAÇÃO:[/color]\n\"*GUINCHO AGUDO* — Um rato radioativo gigante está correndo para dentro do vagão!\""
-		_terminal_label.text = "[color=#ff595e]> ALERTA FATAL: RATO RADIOATIVO AVANÇANDO!\n> SE ENTRAR NO VAGÃO É FIM DE JOGO — FECHE A PORTA AGORA![/color]"
-	_btn_reject.text = "⚠ FECHAR PORTA!\n(ESPAÇO)"
+		_quote_label.text = "[color=#a7f432]☢ ALERTA BIOLÓGICO NA ESTAÇÃO:[/color]\n\"*GUINCHO* — Rato radioativo gigante disparando para a porta!\""
+		_terminal_label.text = "[color=#ff595e]> ALERTA FATAL: RATO RADIOATIVO AVANÇANDO!\n> SE ENTRAR É FIM DE JOGO — FECHE A PORTA AGORA![/color]"
+	_btn_reject.text = "⚠ FECHAR\nPORTA AGORA!"
 	_refresh_tool_buttons()
 
 
@@ -450,16 +446,16 @@ func _on_block_rush() -> void:
 	_transition_lock = true
 	_portrait.block_rush_threat()
 	if _rush_kind == "maniac":
-		_terminal_label.text = "[color=#55ff7a]> REFLEXO RÁPIDO! Você bateu as French Doors na cara do maníaco armado!\n> O vagão escapa para a próxima estação...[/color]"
+		_terminal_label.text = "[color=#55ff7a]> REFLEXO RÁPIDO! Você bateu as portas na cara do maníaco armado!\n> O vagão escapa para a próxima estação...[/color]"
 	elif _rush_kind == "rad_dog":
-		_terminal_label.text = "[color=#55ff7a]> POR UM TRIZ! As portas selaram antes de o cachorro radioativo pular para dentro!\n> O vagão avança pelos trilhos...[/color]"
+		_terminal_label.text = "[color=#55ff7a]> POR UM TRIZ! Portas seladas antes de o cachorro radioativo pular!\n> O vagão avança pelos trilhos...[/color]"
 	else:
-		_terminal_label.text = "[color=#55ff7a]> REFLEXO RÁPIDO! Você fechou as French Doors e bloqueou o animal radioativo!\n> O vagão avança para a próxima estação...[/color]"
+		_terminal_label.text = "[color=#55ff7a]> REFLEXO RÁPIDO! Você fechou as portas e barrou o rato radioativo!\n> O vagão avança pelos trilhos...[/color]"
 	await get_tree().create_timer(0.90).timeout
 	_portrait.clear_rush_threat()
 	_btn_reject.text = "BARRAR /\nFECHAR PORTA"
 	_rail_view.animate_reject_and_advance(_stop_idx + 1)
-	await _portrait.play_reject_and_drive_sequence()
+	await _portrait.play_reject_and_drive_sequence(false)
 	_stop_idx += 1
 	_person_in_stop_idx = 0
 	_load_current_stop()
@@ -471,25 +467,24 @@ func _on_rush_breached() -> void:
 	_portrait.trigger_blast_flash(1.0)
 	AudioManager.play_distant_explosion()
 
-	# CACHORRO RADIOATIVO, RATO RADIOATIVO ou MANÍACO entrando no vagão aberto = FIM DE JOGO REAL (porta NÃO fecha!)
 	_phase_finished = true
 	GameState.phase1_breach_defeat = _rush_kind
 	if _rush_kind == "rad_dog":
 		GameState.defeat_reason = "O cachorro radioativo invadiu o vagão aberto."
-		_terminal_label.text = "[color=#ff3b30]> ☠ FIM DE JOGO: O CACHORRO RADIOATIVO INVADIU O VAGÃO ABERTO!\n> PERDA TOTAL DA CABINE...[/color]"
+		_terminal_label.text = "[color=#ff3b30]> ☠ FIM DE JOGO: O CACHORRO RADIOATIVO INVADIU O VAGÃO!\n> PERDA TOTAL DA CABINE...[/color]"
 	elif _rush_kind == "rad_rat":
 		GameState.defeat_reason = "O rato radioativo invadiu o vagão aberto."
-		_terminal_label.text = "[color=#ff3b30]> ☠ FIM DE JOGO: O RATO RADIOATIVO INVADIU O VAGÃO ABERTO!\n> CONTAMINAÇÃO FATAL NA CABINE...[/color]"
+		_terminal_label.text = "[color=#ff3b30]> ☠ FIM DE JOGO: O RATO RADIOATIVO INVADIU O VAGÃO!\n> CONTAMINAÇÃO FATAL NA CABINE...[/color]"
 	else:
 		GameState.defeat_reason = "O maníaco armado forçou entrada no vagão."
-		_terminal_label.text = "[color=#ff3b30]> ☠ FIM DE JOGO: O MANÍACO ARMADO FORÇOU ENTRADA NO VAGÃO!\n> OPERADOR ABATIDO...[/color]"
+		_terminal_label.text = "[color=#ff3b30]> ☠ FIM DE JOGO: O MANÍACO ARMADO FORÇOU ENTRADA!\n> OPERADOR ABATIDO...[/color]"
 	_refresh_tool_buttons()
 	await get_tree().create_timer(1.35).timeout
 	get_tree().change_scene_to_file("res://scenes/phase3_ending/defeat_scene.tscn")
 
 
 func _refresh_battery_ui() -> void:
-	_battery_label.text = "PAINEL DANIFICADO — GEIGER: %d/%d   |   LINK DOSSIÊS: %d/%d" % [
+	_battery_label.text = "GEIGER: %d/%d   |   LINK DOSSIÊS: %d/%d" % [
 		_geiger_charges, MAX_GEIGER_CHARGES, _dossier_queries, MAX_DOSSIER_QUERIES
 	]
 	if _geiger_charges == 0 and _dossier_queries == 0:
@@ -518,7 +513,7 @@ func _update_top_bar(urgency: float) -> void:
 	var mins: int = int(_time_left) / 60
 	var secs: int = int(_time_left) % 60
 	_led_header.text = "EST. %02d/%02d" % [mini(_stop_idx + 1, _stops.size()), _stops.size()]
-	_top_stats.text = "VAGAS: %d/%d  |  SUP: %d  |  RAD: %d%%  |  %02d:%02d" % [
+	_top_stats.text = "VAGAS: %d/%d | SUP: %d | RAD: %d%% | %02d:%02d" % [
 		GameState.approved_residents.size(),
 		GameState.MAX_ARK_SLOTS,
 		GameState.supplies,
@@ -599,7 +594,7 @@ func _refresh_terminal() -> void:
 			status = "[color=#ffd166]EXPOSIÇÃO LEVE[/color]"
 		lines.append("> GEIGER: %.1f mSv — %s" % [r.radiation_msv, status])
 	if _dossier_checked:
-		lines.append("\n> [color=#72efdd]%s[/color]" % r.dossier_note)
+		lines.append("> [color=#72efdd]%s[/color]" % r.dossier_note)
 	if lines.is_empty():
 		lines.append("> Nenhuma verificação concluída.")
 	_terminal_label.text = "\n".join(lines)
@@ -618,7 +613,6 @@ func _on_approve_pressed() -> void:
 	AudioManager.play_stamp_approve()
 	_refresh_tool_buttons()
 
-	# Se as 8 vagas lotaram, o vagão parte direto para a porta da Arca!
 	if GameState.approved_residents.size() >= GameState.MAX_ARK_SLOTS:
 		_rail_view.animate_board_and_advance(r, _stop_idx)
 		await get_tree().create_timer(0.45).timeout
@@ -627,7 +621,6 @@ func _on_approve_pressed() -> void:
 
 	var ppl: Array = _stops[_stop_idx]["people"]
 	if _person_in_stop_idx + 1 < ppl.size():
-		# Ainda há outra pessoa esperando NESTA MESMA ESTAÇÃO!
 		_rail_view.animate_board_and_advance(r, _stop_idx)
 		await get_tree().create_timer(0.45).timeout
 		_person_in_stop_idx += 1
@@ -643,7 +636,6 @@ func _on_approve_pressed() -> void:
 func _on_reject_pressed() -> void:
 	if _phase_finished:
 		return
-	# Se há invasor ou animal radioativo correndo, clicar aqui bloqueia imediatamente!
 	if _rush_active:
 		_on_block_rush()
 		return
@@ -654,20 +646,29 @@ func _on_reject_pressed() -> void:
 		return
 	_cancel_active_task()
 	_transition_lock = true
+	var is_child_family: bool = r.has_trait("terminal_illness") or r.is_pair
 	GameState.reject_resident(r)
 	_portrait.show_stamp(false)
 	_refresh_tool_buttons()
 
+	if is_child_family:
+		_quote_label.text = "[color=#ffd6c2]CRIANÇA (ATRAVÉS DO VIDRO):[/color]\n\"Vai ficar tudo bem, pai?...\""
+		_terminal_label.text = "[color=#ff9f9f]> Você fechou a porta para a família com a criança doente.\n> O eco da voz dela atravessa o vidro blindado...[/color]"
+
 	var ppl: Array = _stops[_stop_idx]["people"]
-	if _person_in_stop_idx + 1 < ppl.size():
-		# Barra esta pessoa e chama a segunda pessoa da mesma estação (ou jogador pode clicar PARTIR)
+	if _person_in_stop_idx + 1 < ppl.size() and not is_child_family:
 		AudioManager.play_stamp_reject()
 		await get_tree().create_timer(0.42).timeout
 		_person_in_stop_idx += 1
 		_load_current_stop()
+	elif is_child_family and _person_in_stop_idx + 1 < ppl.size():
+		# Mesmo havendo outra pessoa na estação, dá o peso emocional completo da voz da criança!
+		await _portrait.play_reject_and_drive_sequence(true)
+		_person_in_stop_idx += 1
+		_load_current_stop()
 	else:
 		_rail_view.animate_reject_and_advance(_stop_idx + 1)
-		await _portrait.play_reject_and_drive_sequence()
+		await _portrait.play_reject_and_drive_sequence(is_child_family)
 		_stop_idx += 1
 		_person_in_stop_idx = 0
 		_load_current_stop()
@@ -679,12 +680,19 @@ func _on_depart_station_pressed() -> void:
 	_cancel_active_task()
 	_transition_lock = true
 	var ppl: Array = _stops[_stop_idx]["people"]
+	var leaving_child_family: bool = false
 	for i in range(_person_in_stop_idx, ppl.size()):
-		GameState.reject_resident(ppl[i] as ResidentData)
+		var res: ResidentData = ppl[i] as ResidentData
+		if res.has_trait("terminal_illness") or res.is_pair:
+			leaving_child_family = true
+		GameState.reject_resident(res)
+	if leaving_child_family:
+		_quote_label.text = "[color=#ffd6c2]CRIANÇA (ATRAVÉS DO VIDRO):[/color]\n\"Vai ficar tudo bem, pai?...\""
+		_terminal_label.text = "[color=#ff9f9f]> O vagão partiu deixando a criança doente e o pai na plataforma...[/color]"
 	_portrait.show_stamp(false)
 	_refresh_tool_buttons()
 	_rail_view.animate_reject_and_advance(_stop_idx + 1)
-	await _portrait.play_reject_and_drive_sequence()
+	await _portrait.play_reject_and_drive_sequence(leaving_child_family)
 	_stop_idx += 1
 	_person_in_stop_idx = 0
 	_load_current_stop()
@@ -740,19 +748,6 @@ func _on_enter_ark_pressed() -> void:
 		get_tree().change_scene_to_file("res://scenes/phase2_ark/ark_scene.tscn")
 
 
-func _make_crt_panel(pos: Vector2, sz: Vector2, fill: Color, border: Color) -> Panel:
-	var p := Panel.new()
-	p.position = pos
-	p.size = sz
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = fill
-	sb.border_color = border
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(3)
-	p.add_theme_stylebox_override("panel", sb)
-	return p
-
-
 func _make_label(pos: Vector2, sz: Vector2, font_sz: int, col: Color) -> Label:
 	var lbl := Label.new()
 	lbl.position = pos
@@ -760,14 +755,3 @@ func _make_label(pos: Vector2, sz: Vector2, font_sz: int, col: Color) -> Label:
 	lbl.add_theme_font_size_override("font_size", font_sz)
 	lbl.add_theme_color_override("font_color", col)
 	return lbl
-
-
-func _make_rusty_button(txt: String, pos: Vector2, sz: Vector2, bg_col: Color, txt_col: Color, font_sz: int = 15) -> Button:
-	var variant: String = "steel"
-	if bg_col.g > bg_col.r * 1.25 and bg_col.g > bg_col.b * 1.15:
-		variant = "green"
-	elif bg_col.r > bg_col.g * 1.5 and bg_col.r > bg_col.b * 1.5:
-		variant = "red"
-	elif bg_col.r > bg_col.b * 1.4 and bg_col.g > bg_col.b * 1.15:
-		variant = "amber"
-	return SkeuoUI.make_button(txt, pos, sz, variant, txt_col, font_sz)
