@@ -3,8 +3,6 @@ extends Node2D
 
 ## Rig Articulado 2D Refinado (malha 12x20 com deformação contida e natural — zero distorção borrachuda!):
 ## - Passo limpo nas pernas e balanço contido dos braços/ombros
-## - Gesto de "carteirada" (mão estendendo o documento à frente para políticos/VIPs/passes válidos;
-##   quem está com passe rasurado/falso/vencido evita mostrar a mão — pista visual orgânica!)
 ## - Expressões faciais vivas (calmo, ansioso, arrogante, fala animada, pânico/grito de boca aberta
 ##   atrás do vidro ao ser barrado!) + sintomas nítidos no Zoom Facial.
 
@@ -105,11 +103,8 @@ var _walk_blend: float = 0.0
 var _reject_blend: float = 0.0
 var _reject_time: float = 0.0
 var _talk_blend: float = 0.0
-var _pass_extend: float = 0.0
 var _cough_phase: float = 0.0
 var _is_pair_sprite: bool = false
-var _shows_pass_in_hand: bool = false
-var _is_vip_carteirada: bool = false
 var _last_sprite_file: String = ""
 var _target_h: float = 380.0
 var _target_w: float = 248.0
@@ -168,18 +163,6 @@ func set_resident(r: ResidentData) -> void:
 	_walk_phase = 0.0
 	_reject_blend = 0.0
 	_reject_time = 0.0
-	_pass_extend = 0.0
-	_shows_pass_in_hand = false
-	_is_vip_carteirada = false
-	if r != null and not r.is_pair:
-		# Políticos/VIPs dão "carteirada" estendendo o passe dourado; civis com passe VÁLIDO costumam mostrar;
-		# quem tem documento RASURADO/FALSIFICADO/VENCIDO/INCOMPLETO evita estender a mão (pista visual real!).
-		if r.doc_status == "VÁLIDO":
-			if r.profession_tag == "politician" or r.has_trait("corrupt") or r.id == "daniel":
-				_shows_pass_in_hand = true
-				_is_vip_carteirada = true
-			elif absi(r.id.hash()) % 100 < 52:
-				_shows_pass_in_hand = true
 	if _mesh_poly != null:
 		_apply_resident_visuals()
 	queue_redraw()
@@ -187,10 +170,6 @@ func set_resident(r: ResidentData) -> void:
 
 func is_female_current() -> bool:
 	return resident != null and _is_female_resident(resident)
-
-
-func shows_vip_carteirada() -> bool:
-	return _is_vip_carteirada
 
 
 func get_current_texture() -> Texture2D:
@@ -343,7 +322,7 @@ func _update_deformed_mesh(cough_amt: float) -> void:
 				rp_r.y -= maxf(0.0, -stride_s) * 14.0 * knee_t * _walk_blend
 				p = p.lerp(rp_r, w_leg_r)
 
-			# Braços articulados suaves (contra-fase no passo + gesto de fala + leve elevação se estendendo passe!)
+			# Braços articulados suaves (contra-fase no passo + gesto de fala)
 			if w_arm_l > 0.005:
 				var sh_l := Vector2(-0.19 * w, -0.74 * h)
 				var hand_t: float = clampf((v - 0.25) / 0.32, 0.0, 1.0)
@@ -355,10 +334,9 @@ func _update_deformed_mesh(cough_amt: float) -> void:
 			if w_arm_r > 0.005:
 				var sh_r := Vector2(0.19 * w, -0.74 * h)
 				var hand_t: float = clampf((v - 0.25) / 0.32, 0.0, 1.0)
-				var pass_lift: float = _pass_extend * 0.14
-				var arm_ang_r: float = stride_s * 0.12 * _walk_blend - sin(_time * 2.1) * 0.025 * (1.0 - _walk_blend) - talk_gest * 0.14 - pass_lift + _reject_blend * (0.24 - pound_p * 0.08)
+				var arm_ang_r: float = stride_s * 0.12 * _walk_blend - sin(_time * 2.1) * 0.025 * (1.0 - _walk_blend) - talk_gest * 0.14 + _reject_blend * (0.24 - pound_p * 0.08)
 				var ap_r: Vector2 = _rot_around(p, sh_r, arm_ang_r)
-				ap_r.y -= (maxf(0.0, stride_s) * 6.0 * _walk_blend + absf(talk_gest) * 10.0 + _pass_extend * 12.0 + _reject_blend * (18.0 - pound_p * 7.0)) * hand_t
+				ap_r.y -= (maxf(0.0, stride_s) * 6.0 * _walk_blend + absf(talk_gest) * 10.0 + _reject_blend * (18.0 - pound_p * 7.0)) * hand_t
 				p = p.lerp(ap_r, w_arm_r)
 
 			if w_head > 0.005:
@@ -405,10 +383,6 @@ func _process(delta: float) -> void:
 	else:
 		_reject_time = 0.0
 	_talk_blend = lerpf(_talk_blend, 1.0 if is_talking else 0.0, clampf(delta * 9.0, 0.0, 1.0))
-
-	# Estende a mão com o documento assim que sai da sombra e chega à porta!
-	var want_pass: float = 1.0 if (_shows_pass_in_hand and silhouette_mix < 0.25 and mode == RigMode.WAITING) else 0.0
-	_pass_extend = lerpf(_pass_extend, want_pass, clampf(delta * 6.5, 0.0, 1.0))
 
 	if _walk_blend > 0.01:
 		_walk_phase += delta * 9.6
@@ -525,10 +499,6 @@ func _draw() -> void:
 	if _has_sign("minor_nosebleed"):
 		draw_line(Vector2(fx + 2.2, nose_y), Vector2(fx + 2.7, nose_y + 10.0), Color(0.80, 0.10, 0.10, 0.90 * vis_alpha), 2.5)
 
-	# === MÃO ESTENDIDA MOSTRANDO O DOCUMENTO ("CARTEIRADA" estilo Last Route 00:08!) ===
-	if _pass_extend > 0.05 and not _is_pair_sprite:
-		_draw_extended_hand_pass(fx, chest_y, vis_alpha * _pass_extend)
-
 
 func _draw_facial_expression(fx: float, eye_y: float, mouth_y: float, vis_alpha: float) -> void:
 	var brow_col := Color(0.14, 0.10, 0.08, 0.72 * vis_alpha)
@@ -555,8 +525,9 @@ func _draw_facial_expression(fx: float, eye_y: float, mouth_y: float, vis_alpha:
 		draw_line(Vector2(fx + 4.0, eye_y), Vector2(fx + 13.0, eye_y), Color(0.10, 0.08, 0.07, 0.82 * vis_alpha), 3.0)
 
 	# Sobrancelhas expressivas por perfil (arrogante para políticos/déspota; tenso/suplicante para contaminados/pânico)
-	if _is_vip_carteirada:
-		# Arrogante / confiante ("carteirada")
+	var is_arrogant: bool = (resident.profession_tag == "politician" or resident.has_trait("corrupt") or resident.id == "daniel")
+	if is_arrogant:
+		# Arrogante / confiante
 		draw_line(Vector2(fx - 14.0, eye_y - 6.5), Vector2(fx - 4.0, eye_y - 8.0), brow_col, 2.2)
 		draw_line(Vector2(fx + 4.0, eye_y - 8.0), Vector2(fx + 14.0, eye_y - 6.5), brow_col, 2.2)
 	elif resident.has_trait("contaminated") or resident.has_trait("spy") or resident.has_trait("terminal_illness"):
@@ -569,47 +540,6 @@ func _draw_facial_expression(fx: float, eye_y: float, mouth_y: float, vis_alpha:
 		var m_open: float = maxf(0.0, sin(_time * 22.0)) * 5.5
 		if m_open > 0.9:
 			draw_rect(Rect2(fx - 5.8, mouth_y - 1.5, 11.6, m_open), Color(0.12, 0.04, 0.04, 0.88 * vis_alpha))
-
-
-func _draw_extended_hand_pass(fx: float, chest_y: float, alpha: float) -> void:
-	## Desenha o braço/mão estendidos para a frente oferecendo o passe oficial ("carteirada"!).
-	var reach: float = _pass_extend
-	var sway_y: float = sin(_time * 2.8) * 2.6
-	var shoulder := Vector2(fx + 48.0, chest_y + 12.0)
-	var hand := Vector2(fx + lerpf(56.0, 26.0, reach), chest_y + lerpf(58.0, 34.0, reach) + sway_y)
-	var sleeve_col: Color = resident.suit_color.darkened(0.18)
-	sleeve_col.a = alpha
-	var skin_col: Color = resident.skin_color
-	skin_col.a = alpha
-
-	# Antebraço estendido em perspectiva para a câmera
-	draw_line(shoulder, hand + Vector2(6.0, 6.0), Color(0.0, 0.0, 0.0, 0.42 * alpha), 19.0)
-	draw_line(shoulder, hand, sleeve_col, 16.0)
-	# Punho / camisa branca se político VIP
-	if _is_vip_carteirada:
-		draw_circle(hand + Vector2(4.0, 2.0), 8.5, Color(0.88, 0.88, 0.86, alpha))
-	# Mão segurando o passe
-	draw_circle(hand, 9.5, skin_col)
-
-	# Cartão / Credencial estendida (dourada brilhante para "carteirada" de político/VIP; verde/bege para civil!)
-	var card_w: float = 38.0 if _is_vip_carteirada else 32.0
-	var card_h: float = 25.0 if _is_vip_carteirada else 21.0
-	var card_pos := hand + Vector2(-card_w * 0.72, -card_h * 0.55)
-	var card_r := Rect2(card_pos, Vector2(card_w, card_h))
-	draw_rect(Rect2(card_pos + Vector2(3, 4), Vector2(card_w, card_h)), Color(0.0, 0.0, 0.0, 0.48 * alpha))
-	var card_bg := Color(0.92, 0.76, 0.30, alpha) if _is_vip_carteirada else Color(0.76, 0.78, 0.68, alpha)
-	var seal_col := Color(0.82, 0.16, 0.14, alpha) if _is_vip_carteirada else Color(0.20, 0.62, 0.36, alpha)
-	draw_rect(card_r, card_bg)
-	draw_rect(card_r, Color(0.14, 0.12, 0.10, alpha), false, 1.8)
-	# Foto e selo oficial no passe
-	draw_rect(Rect2(card_pos + Vector2(4, 4), Vector2(9, 11)), Color(0.22, 0.24, 0.26, alpha))
-	draw_rect(Rect2(card_pos + Vector2(16, 5), Vector2(card_w - 20, 4)), seal_col)
-	draw_rect(Rect2(card_pos + Vector2(16, 12), Vector2(card_w - 22, 3)), Color(0.20, 0.22, 0.20, 0.75 * alpha))
-	# Dedo polegar sobre a borda do passe
-	draw_circle(hand + Vector2(-3.0, 2.0), 4.5, skin_col.darkened(0.08))
-	# Brilho sutil de "carteirada" VIP!
-	if _is_vip_carteirada and sin(_time * 6.0) > 0.2:
-		draw_line(card_pos + Vector2(4, 2), card_pos + Vector2(14, card_h - 2), Color(1.0, 0.98, 0.80, 0.65 * alpha), 2.5)
 
 
 func draw_ellipse_shadow(center: Vector2, rx: float, ry: float, col: Color) -> void:

@@ -394,7 +394,7 @@ func _load_current_stop() -> void:
 		"PASSAPORTE: [color=%s]%s[/color]%s" % [doc_color, r.doc_status, extra_txt]
 	)
 
-	_terminal_label.text = "[color=#4ef570]> TERMINAL ATIVO // ESTAÇÃO E%02d.\n> Observe se mostra o passe na mão, use [ZOOM ROSTO] e vigie invasores![/color]" % (_stop_idx + 1)
+	_terminal_label.text = "[color=#4ef570]> TERMINAL ATIVO // ESTAÇÃO E%02d.\n> Use [ZOOM ROSTO] (grátis), gerencie Geiger/Dossiê e vigie invasores![/color]" % (_stop_idx + 1)
 
 	_refresh_battery_ui()
 	_refresh_tool_buttons()
