@@ -230,7 +230,8 @@ func start_rush_threat(kind: String) -> void:
 
 func update_rush_threat(progress: float) -> void:
 	_rush_progress = clampf(progress, 0.0, 1.0)
-	_rush_alert_lbl.modulate.a = 0.55 + 0.45 * sin(_time * 18.0)
+	_rush_alert_lbl.modulate.a = 0.50 + 0.50 * sin(_time * 26.0)
+	_shake_amount = maxf(_shake_amount, 2.0 + _rush_progress * 7.5)
 
 
 func block_rush_threat() -> void:
@@ -517,43 +518,44 @@ func _draw_station_background() -> void:
 
 func _draw_rush_entity(c: Control, w: float, h: float) -> void:
 	var p: float = _rush_progress
-	var cx: float = w * 0.5 + sin(_time * 22.0) * 10.0 * p
-	var fog_tint: Color = Color(0.10, 0.11, 0.10).lerp(Color(1.0, 0.94, 0.90), clampf(p * 1.25, 0.0, 1.0))
+	var ap: float = pow(p, 1.32)
+	var cx: float = w * 0.5 + sin(_time * 28.0) * 12.0 * ap
+	var fog_tint: Color = Color(0.10, 0.11, 0.10).lerp(Color(1.0, 0.94, 0.90), clampf(p * 1.45, 0.0, 1.0))
 
 	if _rush_kind == "maniac":
 		# MANÍACO ARMADO COM FACA INVESTINDO CONTRA A PORTA!
-		var sc: float = lerpf(0.28, 1.28, p)
-		var feet_y: float = lerpf(h * 0.58, h * 1.14, p)
-		var bob: float = absf(sin(_time * 17.0)) * -12.0 * sc
+		var sc: float = lerpf(0.32, 1.36, ap)
+		var feet_y: float = lerpf(h * 0.58, h * 1.16, ap)
+		var bob: float = absf(sin(_time * 24.0)) * -14.0 * sc
 		var rw: float = 256.0 * sc
 		var rh: float = 370.0 * sc
 		if _maniac_tex != null:
 			c.draw_texture_rect(_maniac_tex, Rect2(cx - rw * 0.5, feet_y - rh + bob, rw, rh), false, fog_tint)
-			var glint: float = 0.4 + 0.6 * sin(_time * 20.0)
+			var glint: float = 0.4 + 0.6 * sin(_time * 26.0)
 			c.draw_circle(Vector2(cx - 56.0 * sc, feet_y - rh * 0.60 + bob), 10.0 * sc, Color(1.0, 0.96, 0.88, 0.25 * glint))
 		else:
 			c.draw_rect(Rect2(cx - 42.0 * sc, feet_y - 182.0 * sc + bob, 84.0 * sc, 110.0 * sc), Color(0.22, 0.10, 0.08))
 	elif _rush_kind == "rad_dog":
 		# CACHORRO RADIOATIVO PS2 LUNGING DIRETO PARA A PORTA!
-		var sc: float = lerpf(0.24, 1.38, p)
-		var feet_y: float = lerpf(h * 0.62, h * 1.08, p)
-		var leap: float = absf(sin(_time * 16.0)) * -22.0 * sc
+		var sc: float = lerpf(0.28, 1.46, ap)
+		var feet_y: float = lerpf(h * 0.62, h * 1.10, ap)
+		var leap: float = absf(sin(_time * 24.0)) * -26.0 * sc
 		var dw: float = 276.0 * sc
 		var dh: float = 276.0 * sc
-		c.draw_circle(Vector2(cx, feet_y - dh * 0.45 + leap), dw * 0.42, Color(0.32, 0.98, 0.24, 0.16 * p))
+		c.draw_circle(Vector2(cx, feet_y - dh * 0.45 + leap), dw * 0.42, Color(0.32, 0.98, 0.24, 0.20 * p))
 		if _rad_dog_tex != null:
 			c.draw_texture_rect(_rad_dog_tex, Rect2(cx - dw * 0.5, feet_y - dh + leap, dw, dh), false, fog_tint)
 		else:
 			c.draw_rect(Rect2(cx - 52.0 * sc, feet_y - 68.0 * sc + leap, 104.0 * sc, 36.0 * sc), Color(0.18, 0.22, 0.14))
 	else:
-		# RATO RADIOATIVO GIGANTE PS2 CORRENDO RENTE AO CHÃO!
-		var sc: float = lerpf(0.22, 1.24, p)
-		var feet_y: float = lerpf(h * 0.66, h * 1.05, p)
-		var scurry_x: float = sin(_time * 26.0) * 14.0 * sc
-		var scurry_y: float = absf(sin(_time * 22.0)) * -10.0 * sc
+		# RATO RADIOATIVO GIGANTE PS2 DISPARANDO RENTE AO CHÃO!
+		var sc: float = lerpf(0.26, 1.34, ap)
+		var feet_y: float = lerpf(h * 0.66, h * 1.08, ap)
+		var scurry_x: float = sin(_time * 34.0) * 18.0 * sc
+		var scurry_y: float = absf(sin(_time * 30.0)) * -12.0 * sc
 		var rw: float = 232.0 * sc
 		var rh: float = 232.0 * sc
-		c.draw_circle(Vector2(cx + scurry_x, feet_y - rh * 0.42 + scurry_y), rw * 0.36, Color(0.45, 0.98, 0.26, 0.16 * p))
+		c.draw_circle(Vector2(cx + scurry_x, feet_y - rh * 0.42 + scurry_y), rw * 0.36, Color(0.45, 0.98, 0.26, 0.20 * p))
 		if _rad_rat_tex != null:
 			c.draw_texture_rect(_rad_rat_tex, Rect2(cx + scurry_x - rw * 0.5, feet_y - rh + scurry_y, rw, rh), false, fog_tint)
 		else:

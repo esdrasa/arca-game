@@ -18,9 +18,16 @@ static func create_station_stops() -> Array[Dictionary]:
 	var stops: Array[Dictionary] = []
 	var p_idx: int = 0
 
-	# Garante pelo menos 1 Maníaco e 1 Cachorro Radioativo nas primeiras 10 estações!
-	var forced_maniac_st: int = rng.randi_range(2, 5)
-	var forced_dog_st: int = rng.randi_range(6, 9)
+	# Garante pelo menos 1 Maníaco, 1 Cachorro Radioativo e 1 Rato Radioativo nas primeiras 12 estações!
+	var early_slots: Array[int] = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+	for si in range(early_slots.size() - 1, 0, -1):
+		var sj: int = rng.randi_range(0, si)
+		var stmp: int = early_slots[si]
+		early_slots[si] = early_slots[sj]
+		early_slots[sj] = stmp
+	var forced_maniac_st: int = early_slots[0]
+	var forced_dog_st: int = early_slots[1]
+	var forced_rat_st: int = early_slots[2]
 
 	for st in range(RUN_QUEUE_SIZE):
 		var stop: Dictionary = {
@@ -33,11 +40,13 @@ static func create_station_stops() -> Array[Dictionary]:
 			stop["rush_threat"] = "maniac"
 		elif st == forced_dog_st:
 			stop["rush_threat"] = "rad_dog"
-		elif st >= 2 and rng.randf() < 0.20:
+		elif st == forced_rat_st:
+			stop["rush_threat"] = "rad_rat"
+		elif st >= 2 and rng.randf() < 0.28:
 			var roll: float = rng.randf()
-			if roll < 0.44:
+			if roll < 0.35:
 				stop["rush_threat"] = "maniac"
-			elif roll < 0.80:
+			elif roll < 0.70:
 				stop["rush_threat"] = "rad_dog"
 			else:
 				stop["rush_threat"] = "rad_rat"

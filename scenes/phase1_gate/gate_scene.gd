@@ -415,14 +415,20 @@ func _load_current_stop() -> void:
 
 
 func _schedule_rush_threat(threat: String) -> void:
-	await get_tree().create_timer(1.05).timeout
-	if _phase_finished or _transition_lock:
+	var stop_snapshot: int = _stop_idx
+	# Emboscada imprevisível: pode atacar quase instantaneamente ao abrir a porta ou no meio da inspeção!
+	var delay: float = _rng.randf_range(0.35, 2.10)
+	await get_tree().create_timer(delay).timeout
+	if _phase_finished or _transition_lock or _stop_idx != stop_snapshot:
 		return
 	_cancel_active_task()
 	_rush_active = true
 	_rush_kind = threat
 	_rush_elapsed = 0.0
-	_rush_duration = 2.65 if threat == "maniac" else (2.55 if threat == "rad_dog" else 2.45)
+	var urgency: float = clampf(1.0 - (_time_left / GATE_TIME_SECONDS), 0.0, 1.0)
+	var base_dur: float = 1.45 if threat == "maniac" else (1.35 if threat == "rad_dog" else 1.20)
+	var min_dur: float = 1.15 if threat == "maniac" else (1.05 if threat == "rad_dog" else 0.95)
+	_rush_duration = lerpf(base_dur, min_dur, urgency)
 	_portrait.start_rush_threat(threat)
 	if threat == "maniac":
 		_quote_label.text = "[color=#ff4d4d]⚠ MANÍACO ARMADO NA PLATAFORMA:[/color]\n\"VOCÊ NÃO VAI ME DEIXAR AQUI! EU VOU ENTRAR NESSE TREM À FORÇA!!\""
