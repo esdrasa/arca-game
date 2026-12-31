@@ -100,7 +100,7 @@ func _build_pause_ui() -> void:
 		SaveManager.set_vibration(not SaveManager.vibration_enabled)
 		_refresh_controls()
 		AudioManager.play_click()
-		AudioManager.vibrate(35)
+		AudioManager.vibrate(65, 0.95)
 	)
 	crt.add_child(_btn_vib)
 

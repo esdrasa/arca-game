@@ -61,9 +61,9 @@ func get_master_volume_percent() -> float:
 	return _volume_percent
 
 
-func vibrate(duration_ms: int) -> void:
+func vibrate(duration_ms: int, amplitude: float = 0.85) -> void:
 	if SaveManager.vibration_enabled and duration_ms > 0:
-		Input.vibrate_handheld(duration_ms)
+		Input.vibrate_handheld(maxi(duration_ms, 28), clampf(amplitude, 0.15, 1.0))
 
 
 func _apply_volume() -> void:

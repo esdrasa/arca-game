@@ -147,7 +147,9 @@ func _process_active_task(delta: float) -> void:
 			var danger: float = clampf(r.radiation_msv / 4.2, 0.12, 1.0)
 			AudioManager.play_geiger(danger)
 			if r.radiation_msv >= 2.2:
-				AudioManager.vibrate(20)
+				AudioManager.vibrate(45, 0.95)
+			else:
+				AudioManager.vibrate(28, 0.45)
 		if p >= 1.0:
 			_geiger_checked = true
 			_active_task = ""

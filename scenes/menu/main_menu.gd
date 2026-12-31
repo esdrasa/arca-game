@@ -55,6 +55,16 @@ var _btn_motion: Button
 var _vol_slider: HSlider
 var _vol_value_lbl: Label
 
+# Estado do testador interativo do Monitor Geiger dentro do modal de Opções
+var _geiger_test_canvas: Control
+var _geiger_test_readout: Label
+var _geiger_test_active: bool = false
+var _geiger_test_elapsed: float = 0.0
+var _geiger_test_duration: float = 2.2
+var _geiger_test_peak: float = 4.2
+var _geiger_test_msv: float = 0.2
+var _geiger_test_tick: float = 0.0
+
 
 func _ready() -> void:
 	_rng.randomize()
@@ -339,20 +349,32 @@ func _build_manual_modal() -> void:
 	body.add_theme_font_size_override("normal_font_size", 20)
 	body.add_theme_color_override("default_color", Color(0.80, 0.98, 0.84))
 	body.text = (
-		"[color=#ffd166][b]ETAPA 1 — O VAGÃO NOS TRILHOS (%d ESTAÇÕES / %d VAGAS)[/b][/color]\n" % [GameState.TOTAL_STATIONS, GameState.MAX_ARK_SLOTS] +
-		"• Você comanda o último vagão blindado até a Arca #04 antes da onda de choque.\n" +
-		"• Bateria do [b]GEIGER (6)[/b] e acessos ao [b]DOSSIÊ (7)[/b] são limitados!\n" +
-		"• Toque em [color=#72efdd][b]ZOOM ROSTO[/b][/color] (grátis) para inspecionar sinais visuais:\n" +
-		"   - [color=#ff6b6b]Contaminados:[/color] olhos vermelhos, pele esverdeada, erupção no pescoço, sangue na boca, tremor.\n" +
-		"   - [color=#ffd166]Espiões:[/color] ponto eletrônico na orelha, receptor piscando no peito, olhar esquivo, suor frio.\n" +
-		"   - [color=#7ae582]Benignos:[/color] sardas, hematoma leve, sangramento nasal simples.\n" +
-		"• [color=#ff595e][b]PERIGO LETAL:[/b][/color] Se um [b]Cachorro Radioativo[/b], [b]Rato Radioativo[/b] ou [b]Maníaco Armado[/b] investir contra a porta aberta, toque rápido em [b]FECHAR PORTA![/b] — se qualquer um deles entrar, é FIM DE JOGO!\n\n" +
-		"[color=#ffd166][b]ETAPA 2 — A ARCA SUBTERRÂNEA (%d CICLOS & 6 MINI-GAMES)[/b][/color]\n" % GameState.TOTAL_CYCLES +
-		"• Toque em qualquer uma das 6 salas (em 3 andares) para dar zoom nos sobreviventes.\n" +
-		"• Nas emergências, resolva 6 mini-games táteis ([b]Fios, Osciloscópios, Teclado 3×3, Válvulas, Scanner de Descontaminação e Sintonizador de Rádio[/b]). Com o especialista certo, o modo é mais acessível; perdê-lo eleva o desafio ao extremo!\n" +
-		"• O botão Voltar do celular ou o botão [b]⏸[/b] pausam a partida com segurança.\n\n" +
-		"[color=#ffd166][b]ETAPA 3 — A ABERTURA DA ARCA (6 FINAIS)[/b][/color]\n" +
-		"• Suas decisões definem o final em 4 Atos: Novo Amanhecer, Sobreviventes das Cinzas, Os Últimos Náufragos, Futuro Radioativo, Pax Tecnocrática ou o Final Secreto da Cura."
+		"[color=#72efdd][b]CONTEXTO — O ÚLTIMO VAGÃO DA LINHA RESERVA #04[/b][/color]\n" +
+		"Ataques nucleares não coordenados destruíram a Arca principal da cidade. Como ex-oficial da Inteligência, você assumiu o último vagão blindado nos trilhos: há [b]%d estações[/b] à frente, apenas [b]%d vagas[/b] e equipamentos danificados antes da onda de choque.\n\n" % [GameState.TOTAL_STATIONS, GameState.MAX_ARK_SLOTS] +
+
+		"[color=#ffd166][b]FERRAMENTAS DE TRIAGEM (FASE 1 — TRILHOS)[/b][/color]\n" +
+		"• [color=#72efdd][b]ZOOM ROSTO (Grátis):[/b][/color] Aproxima a câmera no rosto, olhos, pescoço e gola do candidato para detectar pistas físicas sem gastar bateria:\n" +
+		"   - [color=#ff6b6b]Contaminados:[/color] olhos vermelhos, pele esverdeada, manchas no pescoço, sangue na boca ou tremor.\n" +
+		"   - [color=#ffd166]Espiões:[/color] ponto eletrônico no ouvido, transmissor piscando no peito, olhar esquivo ou suor frio.\n" +
+		"   - [color=#7ae582]Sinais benignos (falsos positivos):[/color] sardas, hematoma leve ou sangramento nasal simples.\n\n" +
+
+		"• [color=#55ff7a][b]MONITOR GEIGER (6 cargas de bateria):[/b][/color] Aparelho analógico que mede radiação real em milisieverts ([b]mSv[/b]) para revelar contaminação invisível antes de contaminar a Arca inteira:\n" +
+		"   - [color=#55ff7a][✔ < 1.2 mSv][/color] Seguro   |   [color=#ffd166][▲ 1.2–2.4 mSv][/color] Exposição leve   |   [color=#ff595e][☢ 2.5+ mSv][/color] PERIGO (Contaminado!).\n" +
+		"   [i]A bateria do painel foi danificada no ataque — reserve o Geiger para quem levantar suspeita.[/i]\n\n" +
+
+		"• [color=#90e0ef][b]DOSSIÊ (7 acessos ao servidor):[/b][/color] Consulta o banco militar avariado para cruzar biometria, antecedentes e passaportes rasurados ou falsificados. Principal forma de confirmar [b]Espiões[/b] infiltrados e validar especialistas essenciais.\n\n" +
+
+		"• [color=#ffd166][b]PERGUNTAR (Grátis — consome tempo):[/b][/color] Faz um interrogatório rápido para checar contradições na história do sobrevivente sem gastar cargas, mas o relógio da onda de choque continua correndo.\n\n" +
+
+		"• [color=#ff595e][b]EMBARCAR / BARRAR & FECHAR PORTA (DEFESA LETAL):[/b][/color] Define quem ocupa as %d vagas. Fique em alerta máximo: se um [b]Cachorro Radioativo[/b], [b]Rato Radioativo[/b] ou [b]Maníaco Armado[/b] investir contra a porta aberta, toque na hora em [b]FECHAR PORTA![/b] — se entrar, é FIM DE JOGO.\n\n" % GameState.MAX_ARK_SLOTS +
+
+		"[color=#ffd166][b]FASE 2 — O CONFINAMENTO (%d CICLOS, 6 SALAS, 6 MINI-GAMES)[/b][/color]\n" % GameState.TOTAL_CYCLES +
+		"• Quem você embarca define sua sobrevivência: [b]Físico/Engenheiro[/b] sustenta energia, [b]Médico[/b] combate doenças e radiação, [b]Biólogo[/b] mantém comida, [b]Cientista da Computação[/b] protege o sistema e [b]Artista[/b] preserva a moral.\n" +
+		"• Resolva 6 mini-games táteis ([b]Fios, Osciloscópios, Teclado 3×3, Válvulas, Bio-Scanner e Sintonizador de Rádio[/b]). Com o especialista certo vivo, o painel fica mais acessível; perdê-lo eleva o desafio ao extremo!\n" +
+		"• Após o 10º ciclo, cuidado com o que pode surgir de surpresa nas câmeras da Sala de Controle.\n\n" +
+
+		"[color=#ffd166][b]FASE 3 — 6 FINAIS, GALERIA & PAUSA[/b][/color]\n" +
+		"• Suas escolhas desbloqueiam [b]6 finais em 4 Atos[/b] (incluindo o [color=#55ff99]Final Secreto da Cura[/color]) salvos na Galeria. O botão [b]⏸[/b] ou o gesto Voltar pausam a partida com segurança."
 	)
 	crt.add_child(body)
 
@@ -433,46 +455,47 @@ func _refresh_gallery_ui() -> void:
 
 func _build_options_modal() -> void:
 	_options_modal = ColorRect.new()
-	_options_modal.color = Color(0.02, 0.025, 0.025, 0.90)
+	_options_modal.color = Color(0.02, 0.025, 0.025, 0.92)
 	_options_modal.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_options_modal.visible = false
 	add_child(_options_modal)
 
-	var frame := SkeuoUI.make_panel(Vector2(34, 300), Vector2(652, 860), "riveted")
+	var frame := SkeuoUI.make_panel(Vector2(26, 134), Vector2(668, 1270), "riveted")
 	_options_modal.add_child(frame)
-	frame.add_child(SkeuoUI.make_hazard_strip(Vector2(14, 8), Vector2(624, 8), 0.85))
+	frame.add_child(SkeuoUI.make_hazard_strip(Vector2(14, 8), Vector2(640, 8), 0.85))
+	frame.add_child(SkeuoUI.make_hazard_strip(Vector2(14, 1254), Vector2(640, 8), 0.85))
 
-	var crt := SkeuoUI.make_panel(Vector2(22, 28), Vector2(608, 690), "crt_amber")
+	var crt := SkeuoUI.make_panel(Vector2(20, 26), Vector2(628, 1104), "crt_amber")
 	frame.add_child(crt)
 
 	var title := Label.new()
-	title.position = Vector2(20, 20)
-	title.size = Vector2(568, 42)
+	title.position = Vector2(18, 16)
+	title.size = Vector2(592, 42)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 28)
+	title.add_theme_font_size_override("font_size", 27)
 	title.add_theme_color_override("font_color", Color(0.98, 0.80, 0.34))
-	title.text = "OPÇÕES, ÁUDIO & ACESSIBILIDADE"
+	title.text = "OPÇÕES, ÁUDIO & MONITOR GEIGER"
 	crt.add_child(title)
 
 	var vol_lbl := Label.new()
-	vol_lbl.position = Vector2(32, 94)
-	vol_lbl.size = Vector2(340, 32)
-	vol_lbl.add_theme_font_size_override("font_size", 21)
+	vol_lbl.position = Vector2(30, 74)
+	vol_lbl.size = Vector2(360, 32)
+	vol_lbl.add_theme_font_size_override("font_size", 20)
 	vol_lbl.add_theme_color_override("font_color", Color(0.94, 0.94, 0.88))
 	vol_lbl.text = "VOLUME DOS EFEITOS:"
 	crt.add_child(vol_lbl)
 
 	_vol_value_lbl = Label.new()
-	_vol_value_lbl.position = Vector2(444, 94)
-	_vol_value_lbl.size = Vector2(130, 32)
+	_vol_value_lbl.position = Vector2(460, 74)
+	_vol_value_lbl.size = Vector2(138, 32)
 	_vol_value_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_vol_value_lbl.add_theme_font_size_override("font_size", 22)
+	_vol_value_lbl.add_theme_font_size_override("font_size", 21)
 	_vol_value_lbl.add_theme_color_override("font_color", Color(0.56, 0.98, 0.66))
 	crt.add_child(_vol_value_lbl)
 
 	_vol_slider = HSlider.new()
-	_vol_slider.position = Vector2(32, 138)
-	_vol_slider.size = Vector2(544, 46)
+	_vol_slider.position = Vector2(30, 114)
+	_vol_slider.size = Vector2(568, 44)
 	_vol_slider.min_value = 0.0
 	_vol_slider.max_value = 100.0
 	_vol_slider.step = 5.0
@@ -483,7 +506,7 @@ func _build_options_modal() -> void:
 	)
 	crt.add_child(_vol_slider)
 
-	_btn_mute = SkeuoUI.make_button("ÁUDIO: LIGADO", Vector2(32, 206), Vector2(544, 76), "green", Color(0.92, 1.0, 0.94), 21)
+	_btn_mute = SkeuoUI.make_button("ÁUDIO: LIGADO", Vector2(30, 174), Vector2(568, 72), "green", Color(0.92, 1.0, 0.94), 21)
 	_btn_mute.pressed.connect(func() -> void:
 		AudioManager.set_muted(not AudioManager.is_muted())
 		_refresh_options_ui()
@@ -491,16 +514,16 @@ func _build_options_modal() -> void:
 	)
 	crt.add_child(_btn_mute)
 
-	_btn_vib = SkeuoUI.make_button("VIBRAÇÃO TÁTIL: LIGADA", Vector2(32, 300), Vector2(544, 76), "green", Color(0.92, 1.0, 0.94), 20)
+	_btn_vib = SkeuoUI.make_button("VIBRAÇÃO TÁTIL: LIGADA", Vector2(30, 260), Vector2(568, 72), "green", Color(0.92, 1.0, 0.94), 20)
 	_btn_vib.pressed.connect(func() -> void:
 		SaveManager.set_vibration(not SaveManager.vibration_enabled)
 		_refresh_options_ui()
 		AudioManager.play_click()
-		AudioManager.vibrate(40)
+		AudioManager.vibrate(70, 1.0)
 	)
 	crt.add_child(_btn_vib)
 
-	_btn_motion = SkeuoUI.make_button("REDUZIR TREMORES/FLASHES: NÃO", Vector2(32, 394), Vector2(544, 76), "steel", Color(0.92, 0.96, 0.94), 19)
+	_btn_motion = SkeuoUI.make_button("REDUZIR TREMORES/FLASHES: NÃO", Vector2(30, 346), Vector2(568, 72), "steel", Color(0.92, 0.96, 0.94), 19)
 	_btn_motion.pressed.connect(func() -> void:
 		SaveManager.set_reduce_motion(not SaveManager.reduce_motion)
 		_refresh_options_ui()
@@ -508,30 +531,125 @@ func _build_options_modal() -> void:
 	)
 	crt.add_child(_btn_motion)
 
-	var btn_test := SkeuoUI.make_button("TESTAR GEIGER + VIBRAÇÃO", Vector2(32, 492), Vector2(544, 74), "steel", Color(0.92, 0.96, 0.94), 20)
-	btn_test.pressed.connect(func() -> void:
-		AudioManager.play_geiger(0.65)
-		AudioManager.vibrate(35)
-	)
+	# === BANCADA INTERATIVA DO MONITOR GEIGER ANALÓGICO (VISUAL + SOM + HAPTICS!) ===
+	var geiger_hdr := Label.new()
+	geiger_hdr.position = Vector2(30, 444)
+	geiger_hdr.size = Vector2(568, 30)
+	geiger_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	geiger_hdr.add_theme_font_size_override("font_size", 18)
+	geiger_hdr.add_theme_color_override("font_color", Color(0.56, 0.98, 0.66))
+	geiger_hdr.text = "☢ CALIBRAÇÃO DO MONITOR GEIGER (SOM + VIBRAÇÃO)"
+	crt.add_child(geiger_hdr)
+
+	_geiger_test_canvas = Control.new()
+	_geiger_test_canvas.position = Vector2(30, 480)
+	_geiger_test_canvas.size = Vector2(568, 312)
+	_geiger_test_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_geiger_test_canvas.draw.connect(_draw_geiger_tester)
+	crt.add_child(_geiger_test_canvas)
+
+	_geiger_test_readout = Label.new()
+	_geiger_test_readout.position = Vector2(30, 800)
+	_geiger_test_readout.size = Vector2(568, 42)
+	_geiger_test_readout.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_geiger_test_readout.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_geiger_test_readout.add_theme_font_size_override("font_size", 22)
+	_geiger_test_readout.add_theme_color_override("font_color", Color(0.52, 0.98, 0.58))
+	_geiger_test_readout.text = "✔ STANDBY — 0.2 mSv (SEGURO)"
+	crt.add_child(_geiger_test_readout)
+
+	var btn_test := SkeuoUI.make_button("☢  TESTAR MONITOR GEIGER", Vector2(30, 856), Vector2(568, 86), "amber", Color(1.0, 0.96, 0.84), 22)
+	btn_test.pressed.connect(_start_geiger_test)
 	crt.add_child(btn_test)
 
 	var save_note := Label.new()
-	save_note.position = Vector2(32, 594)
-	save_note.size = Vector2(544, 62)
+	save_note.position = Vector2(30, 962)
+	save_note.size = Vector2(568, 120)
 	save_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	save_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	save_note.add_theme_font_size_override("font_size", 16)
-	save_note.add_theme_color_override("font_color", Color(0.76, 0.90, 0.78))
-	save_note.text = "Todas as preferências e finais desbloqueados são salvos automaticamente no aparelho."
+	save_note.add_theme_color_override("font_color", Color(0.78, 0.92, 0.80))
+	save_note.text = "Na Fase 1, valores a partir de 2.5 mSv indicam sobrevivente CONTAMINADO (ponteiro no vermelho + pulsos rápidos).\nPreferências e finais são salvos automaticamente no aparelho."
 	crt.add_child(save_note)
 
-	var btn_close := SkeuoUI.make_button("VOLTAR AO MENU", Vector2(126, 744), Vector2(400, 84), "amber", Color(1.0, 0.96, 0.86), 22)
+	var btn_close := SkeuoUI.make_button("VOLTAR AO MENU", Vector2(134, 1154), Vector2(400, 84), "green", Color(0.94, 1.0, 0.96), 22)
 	btn_close.pressed.connect(func() -> void:
 		AudioManager.play_click()
+		_geiger_test_active = false
 		_options_modal.visible = false
 	)
 	frame.add_child(btn_close)
 	_refresh_options_ui()
+
+
+func _start_geiger_test() -> void:
+	_geiger_test_active = true
+	_geiger_test_elapsed = 0.0
+	_geiger_test_tick = 0.0
+	_geiger_test_peak = _rng.randf_range(3.6, 4.8)
+	_geiger_test_msv = 0.2
+	AudioManager.play_geiger(0.35)
+	AudioManager.vibrate(45, 0.75)
+
+
+func _draw_geiger_tester() -> void:
+	var c: Control = _geiger_test_canvas
+	var w: float = c.size.x
+	var h: float = c.size.y
+
+	# Chassi escuro do aparelho de teste com janela de varredura
+	c.draw_rect(Rect2(0, 0, w, h), Color(0.05, 0.06, 0.055))
+	var border_col: Color = Color(0.98, 0.28, 0.22) if _geiger_test_msv >= 2.5 else (Color(0.98, 0.78, 0.24) if _geiger_test_msv >= 1.2 else Color(0.26, 0.68, 0.42))
+	c.draw_rect(Rect2(0, 0, w, h), border_col, false, 3.0)
+
+	# Barra de varredura luminosa durante o teste
+	if _geiger_test_active:
+		var prog: float = clampf(_geiger_test_elapsed / _geiger_test_duration, 0.0, 1.0)
+		var scan_x: float = 12.0 + absf(sin(prog * PI * 3.0)) * (w - 24.0)
+		c.draw_line(Vector2(scan_x, 8), Vector2(scan_x, h - 8), Color(border_col.r, border_col.g, border_col.b, 0.55), 4.0)
+		c.draw_rect(Rect2(scan_x - 14.0, 8, 28.0, h - 16), Color(border_col.r, border_col.g, border_col.b, 0.12))
+
+	# Mostrador analógico real (mesmo VU Geiger usado na Fase 1!)
+	var mw: float = 280.0
+	var mh: float = 208.0
+	var mx: float = w * 0.5 - mw * 0.5
+	var my: float = 20.0
+	c.draw_rect(Rect2(mx + 5, my + 7, mw, mh), Color(0.0, 0.0, 0.0, 0.65))
+	if _vu_tex != null:
+		c.draw_texture_rect(_vu_tex, Rect2(mx, my, mw, mh), false)
+		var pivot := Vector2(mx + mw * 0.5, my + mh * 0.78)
+		var norm: float = clampf(_geiger_test_msv / 5.0, 0.0, 1.0)
+		var ang: float = lerpf(-PI * 0.5 - 0.66, -PI * 0.5 + 0.66, norm)
+		var tip := pivot + Vector2(cos(ang), sin(ang)) * (mh * 0.52)
+		c.draw_line(pivot + Vector2(2, 2), tip + Vector2(2, 2), Color(0.0, 0.0, 0.0, 0.40), 3.6)
+		c.draw_line(pivot, tip, Color(0.10, 0.08, 0.06), 3.6)
+		c.draw_circle(pivot, 7.0, Color(0.16, 0.14, 0.12))
+		c.draw_circle(pivot, 3.2, Color(0.58, 0.52, 0.46))
+	else:
+		c.draw_rect(Rect2(mx, my, mw, mh), Color(0.12, 0.12, 0.10))
+
+	# Knobs laterais decorativos
+	if _knob_tex != null:
+		c.draw_texture_rect(_knob_tex, Rect2(32, 82, 74, 74), false)
+		c.draw_texture_rect(_knob_tex, Rect2(w - 106, 82, 74, 74), false)
+
+	# 3 LEDs indicadores de faixa (Verde = Seguro | Âmbar = Leve | Vermelho = Perigo!)
+	var led_y: float = 248.0
+	var is_safe: bool = _geiger_test_msv < 1.2
+	var is_warn: bool = _geiger_test_msv >= 1.2 and _geiger_test_msv < 2.5
+	var is_danger: bool = _geiger_test_msv >= 2.5
+	if _led_g_on != null:
+		c.draw_texture_rect(_led_g_on, Rect2(146, led_y, 40, 40), false, Color.WHITE if is_safe else Color(0.28, 0.28, 0.28))
+	if _led_a_on != null:
+		c.draw_texture_rect(_led_a_on, Rect2(264, led_y, 40, 40), false, Color.WHITE if is_warn else Color(0.28, 0.28, 0.28))
+	if _led_r_on != null:
+		var pulse_r: bool = is_danger and (not _geiger_test_active or sin(_time * 22.0) > -0.2)
+		c.draw_texture_rect(_led_r_on, Rect2(382, led_y, 40, 40), false, Color.WHITE if pulse_r else Color(0.28, 0.28, 0.28))
+
+	# Barrinha de intensidade radioativa na base
+	var bar_w: float = (w - 48.0) * clampf(_geiger_test_msv / 5.0, 0.02, 1.0)
+	c.draw_rect(Rect2(24, h - 18, w - 48.0, 10), Color(0.09, 0.11, 0.10))
+	c.draw_rect(Rect2(24, h - 18, bar_w, 10), border_col)
 
 
 func _refresh_options_ui() -> void:
@@ -616,6 +734,45 @@ func _process(delta: float) -> void:
 		_bg_canvas.queue_redraw()
 	if _hardware_overlay != null:
 		_hardware_overlay.queue_redraw()
+
+	if _options_modal != null and _options_modal.visible:
+		if _geiger_test_active:
+			_geiger_test_elapsed += delta
+			_geiger_test_tick += delta
+			var prog: float = clampf(_geiger_test_elapsed / _geiger_test_duration, 0.0, 1.0)
+			# Sobe suavemente até o pico radioativo (0..0.72) e depois retorna ao repouso (0.72..1.0)
+			var curve: float = sin(prog * PI * 1.15) if prog < 0.75 else lerpf(0.85, 0.0, (prog - 0.75) / 0.25)
+			var jitter: float = _rng.randf_range(-0.28, 0.34) * clampf(curve + 0.2, 0.0, 1.0)
+			_geiger_test_msv = clampf(0.2 + curve * _geiger_test_peak + jitter, 0.1, 5.0)
+
+			var danger: float = clampf(_geiger_test_msv / 4.5, 0.15, 1.0)
+			var tick_interval: float = lerpf(0.28, 0.14, danger)
+			if _geiger_test_tick >= tick_interval:
+				_geiger_test_tick = 0.0
+				AudioManager.play_geiger(danger)
+				AudioManager.vibrate(int(lerpf(32.0, 75.0, danger)), lerpf(0.55, 1.0, danger))
+
+			if _geiger_test_elapsed >= _geiger_test_duration:
+				_geiger_test_active = false
+				_geiger_test_msv = 0.2
+
+			if _geiger_test_readout != null:
+				if not _geiger_test_active:
+					_geiger_test_readout.text = "✔ STANDBY — 0.2 mSv (SEGURO)"
+					_geiger_test_readout.add_theme_color_override("font_color", Color(0.52, 0.98, 0.58))
+				elif _geiger_test_msv >= 2.5:
+					_geiger_test_readout.text = "☢ %.1f mSv — PERIGO / CONTAMINADO!" % _geiger_test_msv
+					_geiger_test_readout.add_theme_color_override("font_color", Color(0.98, 0.34, 0.26))
+				elif _geiger_test_msv >= 1.2:
+					_geiger_test_readout.text = "▲ %.1f mSv — EXPOSIÇÃO LEVE" % _geiger_test_msv
+					_geiger_test_readout.add_theme_color_override("font_color", Color(0.98, 0.80, 0.28))
+				else:
+					_geiger_test_readout.text = "✔ %.1f mSv — NÍVEL SEGURO" % _geiger_test_msv
+					_geiger_test_readout.add_theme_color_override("font_color", Color(0.52, 0.98, 0.58))
+		else:
+			_geiger_test_msv = 0.2 + sin(_time * 2.2) * 0.05
+		if _geiger_test_canvas != null:
+			_geiger_test_canvas.queue_redraw()
 
 
 func _draw_atmospheric_backdrop() -> void:
