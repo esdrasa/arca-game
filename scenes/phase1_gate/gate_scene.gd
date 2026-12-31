@@ -422,16 +422,17 @@ func _schedule_rush_threat(threat: String) -> void:
 	_rush_active = true
 	_rush_kind = threat
 	_rush_elapsed = 0.0
-	_rush_duration = 2.65 if threat == "maniac" else (2.55 if threat == "rad_dog" else 2.25)
+	_rush_duration = 2.65 if threat == "maniac" else (2.55 if threat == "rad_dog" else 2.45)
 	_portrait.start_rush_threat(threat)
 	if threat == "maniac":
 		_quote_label.text = "[color=#ff4d4d]⚠ MANÍACO ARMADO NA PLATAFORMA:[/color]\n\"VOCÊ NÃO VAI ME DEIXAR AQUI! EU VOU ENTRAR NESSE TREM À FORÇA!!\""
 		_terminal_label.text = "[color=#ff595e]> ALERTA CRÍTICO: INDIVÍDUO ARMADO INVESTINDO CONTRA A PORTA!\n> FECHE AS PORTAS IMEDIATAMENTE [ESPAÇO] OU MORRA![/color]"
 	elif threat == "rad_dog":
 		_quote_label.text = "[color=#a7f432]☢ ALERTA BIOLÓGICO NA ESTAÇÃO:[/color]\n\"*ROSNADO GUTURAL* — Um cachorro radioativo está correndo para dentro do vagão!\""
-		_terminal_label.text = "[color=#ff595e]> ALERTA FATAL: FERA RADIOATIVA AVANÇANDO!\n> SE ENTRAR NO VAGÃO É FIM DE JOGO — APERTE [ESPAÇO] AGORA![/color]"
+		_terminal_label.text = "[color=#ff595e]> ALERTA FATAL: FERA RADIOATIVA AVANÇANDO!\n> SE ENTRAR NO VAGÃO É FIM DE JOGO — FECHE A PORTA AGORA![/color]"
 	else:
-		_terminal_label.text = "[color=#ffd166]> ALERTA: RATO RADIOATIVO CORRENDO PELA PLATAFORMA! FECHE A PORTA [ESPAÇO]![/color]"
+		_quote_label.text = "[color=#a7f432]☢ ALERTA BIOLÓGICO NA ESTAÇÃO:[/color]\n\"*GUINCHO AGUDO* — Um rato radioativo gigante está correndo para dentro do vagão!\""
+		_terminal_label.text = "[color=#ff595e]> ALERTA FATAL: RATO RADIOATIVO AVANÇANDO!\n> SE ENTRAR NO VAGÃO É FIM DE JOGO — FECHE A PORTA AGORA![/color]"
 	_btn_reject.text = "⚠ FECHAR PORTA!\n(ESPAÇO)"
 	_refresh_tool_buttons()
 
@@ -464,33 +465,21 @@ func _on_rush_breached() -> void:
 	_portrait.trigger_blast_flash(1.0)
 	AudioManager.play_distant_explosion()
 
-	# CACHORRO RADIOATIVO ou MANÍACO entrando no vagão aberto = FIM DE JOGO REAL (porta NÃO fecha!)
-	if _rush_kind == "rad_dog" or _rush_kind == "maniac":
-		_phase_finished = true
-		GameState.phase1_breach_defeat = _rush_kind
-		if _rush_kind == "rad_dog":
-			GameState.defeat_reason = "O cachorro radioativo invadiu o vagão aberto."
-			_terminal_label.text = "[color=#ff3b30]> ☠ FIM DE JOGO: O CACHORRO RADIOATIVO INVADIU O VAGÃO ABERTO!\n> PERDA TOTAL DA CABINE...[/color]"
-		else:
-			GameState.defeat_reason = "O maníaco armado forçou entrada no vagão."
-			_terminal_label.text = "[color=#ff3b30]> ☠ FIM DE JOGO: O MANÍACO ARMADO FORÇOU ENTRADA NO VAGÃO!\n> OPERADOR ABATIDO...[/color]"
-		_refresh_tool_buttons()
-		await get_tree().create_timer(1.35).timeout
-		get_tree().change_scene_to_file("res://scenes/phase3_ending/defeat_scene.tscn")
-		return
-
-	# Rato radioativo causa dano e contaminação, mas não encerra instantaneamente a partida
-	GameState.apply_delta(0, -10, -8, 0, 18)
-	_terminal_label.text = "[color=#a7f432]> RATO RADIOATIVO ESCAPOU PARA DENTRO DO VAGÃO! +18% Contaminação e -10 Suprimentos![/color]"
-	_refresh_battery_ui()
-	await get_tree().create_timer(1.2).timeout
-	_portrait.clear_rush_threat()
-	_btn_reject.text = "BARRAR /\nFECHAR PORTA"
-	_rail_view.animate_reject_and_advance(_stop_idx + 1)
-	await _portrait.play_reject_and_drive_sequence()
-	_stop_idx += 1
-	_person_in_stop_idx = 0
-	_load_current_stop()
+	# CACHORRO RADIOATIVO, RATO RADIOATIVO ou MANÍACO entrando no vagão aberto = FIM DE JOGO REAL (porta NÃO fecha!)
+	_phase_finished = true
+	GameState.phase1_breach_defeat = _rush_kind
+	if _rush_kind == "rad_dog":
+		GameState.defeat_reason = "O cachorro radioativo invadiu o vagão aberto."
+		_terminal_label.text = "[color=#ff3b30]> ☠ FIM DE JOGO: O CACHORRO RADIOATIVO INVADIU O VAGÃO ABERTO!\n> PERDA TOTAL DA CABINE...[/color]"
+	elif _rush_kind == "rad_rat":
+		GameState.defeat_reason = "O rato radioativo invadiu o vagão aberto."
+		_terminal_label.text = "[color=#ff3b30]> ☠ FIM DE JOGO: O RATO RADIOATIVO INVADIU O VAGÃO ABERTO!\n> CONTAMINAÇÃO FATAL NA CABINE...[/color]"
+	else:
+		GameState.defeat_reason = "O maníaco armado forçou entrada no vagão."
+		_terminal_label.text = "[color=#ff3b30]> ☠ FIM DE JOGO: O MANÍACO ARMADO FORÇOU ENTRADA NO VAGÃO!\n> OPERADOR ABATIDO...[/color]"
+	_refresh_tool_buttons()
+	await get_tree().create_timer(1.35).timeout
+	get_tree().change_scene_to_file("res://scenes/phase3_ending/defeat_scene.tscn")
 
 
 func _refresh_battery_ui() -> void:

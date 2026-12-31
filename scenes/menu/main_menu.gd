@@ -231,7 +231,7 @@ func _build_menu_console() -> void:
 	tip_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tip_lbl.add_theme_font_size_override("font_size", 13)
 	tip_lbl.add_theme_color_override("font_color", Color(0.84, 0.86, 0.78))
-	tip_lbl.text = "DICA: Use [ZOOM ROSTO] para inspecionar sintomas e bata em [FECHAR PORTA] contra o Cachorro ou Maníaco!"
+	tip_lbl.text = "DICA: Use [ZOOM ROSTO] para inspecionar sintomas e bata em [FECHAR PORTA] contra Cachorro, Rato ou Maníaco!"
 	console.add_child(tip_lbl)
 
 
@@ -272,7 +272,7 @@ func _build_manual_modal() -> void:
 		"   - [color=#ff6b6b]Contaminados:[/color] olhos vermelhos, pele esverdeada, erupção no pescoço, sangue na boca, tremor.\n" +
 		"   - [color=#ffd166]Espiões:[/color] ponto eletrônico na orelha, receptor piscando no peito, olhar esquivo, suor frio.\n" +
 		"   - [color=#7ae582]Benignos:[/color] sardas, hematoma leve, sangramento nasal simples.\n" +
-		"• [color=#ff595e][b]PERIGO LETAL:[/b][/color] Se um [b]Cachorro Radioativo[/b] ou [b]Maníaco Armado[/b] investir contra a porta aberta, toque rápido em [b]FECHAR PORTA![/b] — se eles entrarem, é FIM DE JOGO!\n\n" +
+		"• [color=#ff595e][b]PERIGO LETAL:[/b][/color] Se um [b]Cachorro Radioativo[/b], [b]Rato Radioativo[/b] ou [b]Maníaco Armado[/b] investir contra a porta aberta, toque rápido em [b]FECHAR PORTA![/b] — se qualquer um deles entrar, é FIM DE JOGO!\n\n" +
 		"[color=#ffd166][b]ETAPA 2 — A ARCA SUBTERRÂNEA (6 SALAS & MINI-GAMES)[/b][/color]\n" +
 		"• Toque em qualquer uma das 6 salas (em 3 andares) para dar zoom nos sobreviventes.\n" +
 		"• Nas emergências, resolva 4 mini-games táteis ([b]Fios, Osciloscópios, Teclado 3×3 e Válvulas[/b]). Com o especialista certo, o modo é FÁCIL; sem ele, o desafio sobe ao modo DIFÍCIL!\n" +
